@@ -223,7 +223,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
     private val capLocTmp = IntArray(2)
     /** The app name + the tabs: attached to the top of the home page, scrolls away and comes back. */
     private lateinit var homeHeaderView: LinearLayout
-    private var homeTitle: TextView? = null
+    private var homeTitle: GlassTitleView? = null
     private var headerShift = 0f
     private var headerSnap: ValueAnimator? = null
     /** Home page tab at the top: 0 home, 1 subscriptions, 2 live. */
@@ -1367,18 +1367,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
     private fun applyTitleFont() {
         val t = homeTitle ?: return
         val f = TITLE_FONTS.getOrElse(settings.titleFont) { TITLE_FONTS[0] }
-        t.typeface = android.graphics.Typeface.create(f.family, f.style)
-        t.textSize = f.size
-        t.letterSpacing = f.spacing
-        t.setTextColor(Glass.textColor(this))
-        // a soft vertical sheen on the letters, like the glass
-        t.post {
-            val h = t.height.toFloat().coerceAtLeast(1f)
-            val c = Glass.textColor(this)
-            t.paint.shader = android.graphics.LinearGradient(0f, 0f, 0f, h,
-                intArrayOf(c, androidx.core.graphics.ColorUtils.setAlphaComponent(c, 205)), null, android.graphics.Shader.TileMode.CLAMP)
-            t.invalidate()
-        }
+        t.setFont(android.graphics.Typeface.create(f.family, f.style), f.size, f.spacing)
     }
 
     private fun setupTopTabs() {
@@ -1409,10 +1398,9 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
             setImageResource(R.drawable.logo_red)
             contentDescription = null
         }
-        titleRow.addView(logo, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(8) })
-        homeTitle = TextView(this).apply {
+        titleRow.addView(logo, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(4) })
+        homeTitle = GlassTitleView(this).apply {
             text = getString(R.string.app_name)
-            includeFontPadding = false
         }
         titleRow.addView(homeTitle)
         applyTitleFont()

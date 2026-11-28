@@ -340,6 +340,59 @@
             </intent-filter>
         </activity-alias>
 
+        <activity-alias
+            android:name=".IconFrostRed"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_frost_red"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_frost_red"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconFlatRed"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_flat_red"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_flat_red"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconLiquidRed"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_liquid_red"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_liquid_red"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconMonoRed"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_mono_red"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_mono_red"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <activity
             android:name=".PlayerActivity"
             android:excludeFromRecents="true"

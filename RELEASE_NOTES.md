@@ -1,5 +1,4 @@
-## Lucent 1.7.0
+## Lucent 1.8.0
 
-- New home page header: a red glass Lucent logo in front of the name, and a soft sheen on the letters
-- Settings → Appearance → Title font: seven looks for "Lucent" (bold, thin, heavy, narrow, serif, mono, script)
-- Settings choices with many options shrink long labels to fit
+- The "Lucent" title is made of glass: clear and bright at the top, fading into half transparent red at the bottom, with a light rim, a shine across the top and a soft red glow (in every title font)
+- Icon chooser: a new red colour in all four styles, matching the red logo

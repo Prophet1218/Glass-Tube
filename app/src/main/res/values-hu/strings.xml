@@ -207,4 +207,5 @@
     <string name="font_serif">Talpas</string>
     <string name="font_mono">Gépírás</string>
     <string name="font_script">Kézírás</string>
+    <string name="icon_color_red">piros</string>
 </resources>

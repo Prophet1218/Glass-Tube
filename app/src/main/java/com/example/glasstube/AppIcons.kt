@@ -30,7 +30,7 @@ object AppIcons {
         "liquid" to R.string.icon_style_liquid, "mono" to R.string.icon_style_mono
     )
     val colors = listOf(
-        "blue" to R.string.icon_color_blue, "purple" to R.string.icon_color_purple,
+        "red" to R.string.icon_color_red, "blue" to R.string.icon_color_blue, "purple" to R.string.icon_color_purple,
         "green" to R.string.icon_color_green, "orange" to R.string.icon_color_orange,
         "pink" to R.string.icon_color_pink, "graphite" to R.string.icon_color_graphite
     )
@@ -73,7 +73,7 @@ object AppIcons {
         false
     }
 
-    /** Inline picker for the settings page: one row of six colours per style. */
+    /** Inline picker for the settings page: one row of seven colours per style. */
     fun picker(ctx: Context, onChanged: () -> Unit): View {
         val d = ctx.resources.displayMetrics.density
         val text = Glass.textColor(ctx)
