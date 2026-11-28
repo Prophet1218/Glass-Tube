@@ -111,6 +111,11 @@ class Settings(ctx: Context) {
         get() = int("refraction", 100)
         set(v) = put("refraction", v)
 
+    /** Font of the app name on the home page (index into the title fonts). */
+    var titleFont: Int
+        get() = int("title_font", 0)
+        set(v) = put("title_font", v)
+
     // ---- history
     var saveWatchHistory: Boolean
         get() = bool("save_watch_history", true)

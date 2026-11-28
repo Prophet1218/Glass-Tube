@@ -1,3 +1,5 @@
-## Lucent 1.6.1
+## Lucent 1.7.0
 
-- Comment replies can be opened: tap "12 replies" under a comment and the answers appear indented right below it; "Show more replies" loads the rest, "Hide replies" folds them away
+- New home page header: a red glass Lucent logo in front of the name, and a soft sheen on the letters
+- Settings → Appearance → Title font: seven looks for "Lucent" (bold, thin, heavy, narrow, serif, mono, script)
+- Settings choices with many options shrink long labels to fit

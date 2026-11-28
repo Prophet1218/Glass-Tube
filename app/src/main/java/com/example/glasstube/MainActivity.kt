@@ -123,7 +123,19 @@ class HoleDrawable(private val inner: Drawable) : Drawable() {
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 }
 
-private const val TOP_TABS_SPACE = 120
+private const val TOP_TABS_SPACE = 124
+
+private class TitleFont(val label: Int, val family: String, val style: Int, val size: Float, val spacing: Float)
+
+private val TITLE_FONTS = listOf(
+    TitleFont(R.string.font_default, "sans-serif", android.graphics.Typeface.BOLD, 32f, -0.01f),
+    TitleFont(R.string.font_thin, "sans-serif-thin", android.graphics.Typeface.NORMAL, 34f, 0.02f),
+    TitleFont(R.string.font_black, "sans-serif-black", android.graphics.Typeface.NORMAL, 32f, -0.02f),
+    TitleFont(R.string.font_condensed, "sans-serif-condensed", android.graphics.Typeface.BOLD, 33f, 0f),
+    TitleFont(R.string.font_serif, "serif", android.graphics.Typeface.BOLD_ITALIC, 32f, 0f),
+    TitleFont(R.string.font_mono, "monospace", android.graphics.Typeface.BOLD, 29f, -0.04f),
+    TitleFont(R.string.font_script, "cursive", android.graphics.Typeface.BOLD, 36f, 0f)
+)
 
 class MainActivity : AppCompatActivity(), PlayerSheet.Host {
 
@@ -211,6 +223,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
     private val capLocTmp = IntArray(2)
     /** The app name + the tabs: attached to the top of the home page, scrolls away and comes back. */
     private lateinit var homeHeaderView: LinearLayout
+    private var homeTitle: TextView? = null
     private var headerShift = 0f
     private var headerSnap: ValueAnimator? = null
     /** Home page tab at the top: 0 home, 1 subscriptions, 2 live. */
@@ -1350,6 +1363,24 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
         }
     }
 
+    /** The app name's look on the home page (Settings → Appearance → Title font). */
+    private fun applyTitleFont() {
+        val t = homeTitle ?: return
+        val f = TITLE_FONTS.getOrElse(settings.titleFont) { TITLE_FONTS[0] }
+        t.typeface = android.graphics.Typeface.create(f.family, f.style)
+        t.textSize = f.size
+        t.letterSpacing = f.spacing
+        t.setTextColor(Glass.textColor(this))
+        // a soft vertical sheen on the letters, like the glass
+        t.post {
+            val h = t.height.toFloat().coerceAtLeast(1f)
+            val c = Glass.textColor(this)
+            t.paint.shader = android.graphics.LinearGradient(0f, 0f, 0f, h,
+                intArrayOf(c, androidx.core.graphics.ColorUtils.setAlphaComponent(c, 205)), null, android.graphics.Shader.TileMode.CLAMP)
+            t.invalidate()
+        }
+    }
+
     private fun setupTopTabs() {
         val labels = listOf(R.string.top_home, R.string.top_subs, R.string.top_live).map { getString(it) }
         topTabs = TopTabs(this, labels, lensOn)
@@ -1366,14 +1397,26 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
             clipChildren = false
             clipToPadding = false
         }
-        val title = TextView(this).apply {
-            text = getString(R.string.app_name)
-            setTextColor(Glass.textColor(this@MainActivity))
-            textSize = 32f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setPadding(dp(20), dp(14), dp(20), dp(8))
+        // red glass logo + the name in the chosen font
+        val titleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(12), dp(20), dp(8))
+            clipChildren = false
+            clipToPadding = false
         }
-        homeHeaderView.addView(title)
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.logo_red)
+            contentDescription = null
+        }
+        titleRow.addView(logo, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(8) })
+        homeTitle = TextView(this).apply {
+            text = getString(R.string.app_name)
+            includeFontPadding = false
+        }
+        titleRow.addView(homeTitle)
+        applyTitleFont()
+        homeHeaderView.addView(titleRow)
         homeHeaderView.addView(topTabs, LinearLayout.LayoutParams(dp(258), dp(38)).apply {
             marginStart = dp(16)
             bottomMargin = dp(10)
@@ -2308,6 +2351,12 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
                 Row.Toggle(R.drawable.ic_home, getString(R.string.collapse_bar), getString(R.string.collapse_bar_sub), settings.collapseBar) {
                     settings.collapseBar = it
                     if (!it) setBarCollapsed(false)
+                },
+                Row.Choice(getString(R.string.title_font), getString(R.string.title_font_sub),
+                    TITLE_FONTS.map { getString(it.label) }, settings.titleFont.coerceIn(0, TITLE_FONTS.size - 1)) {
+                    settings.titleFont = it
+                    applyTitleFont()
+                    refresh()
                 },
                 Row.Choice(getString(R.string.refraction), getString(R.string.refraction_sub),
                     refrSteps.map { if (it == 0) getString(R.string.off) else "$it%" },

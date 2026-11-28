@@ -198,4 +198,13 @@
     <string name="hide_replies">Válaszok elrejtése</string>
     <string name="more_replies">További válaszok</string>
     <string name="loading_replies">Válaszok betöltése…</string>
+    <string name="title_font">Cím betűtípusa</string>
+    <string name="title_font_sub">A „Lucent” felirat kinézete a kezdőlap tetején</string>
+    <string name="font_default">Félkövér</string>
+    <string name="font_thin">Vékony</string>
+    <string name="font_black">Vastag</string>
+    <string name="font_condensed">Keskeny</string>
+    <string name="font_serif">Talpas</string>
+    <string name="font_mono">Gépírás</string>
+    <string name="font_script">Kézírás</string>
 </resources>

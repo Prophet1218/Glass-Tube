@@ -162,7 +162,14 @@ class GlassSegmented @JvmOverloads constructor(
             val near = (1f - kotlin.math.abs(pos - i)).coerceIn(0f, 1f)
             textPaint.typeface = if (near > 0.5f) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
             textPaint.color = ColorUtils.setAlphaComponent(textColor, (150 + 105 * near).toInt())
-            canvas.drawText(label, inset + sw * i + sw / 2f, ty, textPaint)
+            // many options: long labels shrink to fit their segment
+            val base = 14f * resources.displayMetrics.scaledDensity
+            textPaint.textSize = base
+            val w = textPaint.measureText(label)
+            val room = sw - 8 * d
+            if (w > room && w > 0f) textPaint.textSize = (base * room / w).coerceAtLeast(base * 0.62f)
+            val fm2 = textPaint.fontMetrics
+            canvas.drawText(label, inset + sw * i + sw / 2f, h / 2f - (fm2.ascent + fm2.descent) / 2f, textPaint)
         }
     }
 }
