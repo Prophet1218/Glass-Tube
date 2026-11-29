@@ -149,6 +149,15 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
     private lateinit var shortsList: RecyclerView
     private lateinit var pageHost: FrameLayout
     private lateinit var suggestions: LinearLayout
+    // full-screen search page while typing (like YouTube): field on top, history + suggestions
+    private var overlay: FrameLayout? = null
+    private lateinit var ovField: EditText
+    private lateinit var ovClear: ImageView
+    private lateinit var ovList: LinearLayout
+    private lateinit var ovScroll: android.widget.ScrollView
+    private lateinit var ovBar: LinearLayout
+    private var ovJob: Job? = null
+    private val overlayOpen get() = overlay?.visibility == View.VISIBLE
     private lateinit var dock: FrameLayout
     private lateinit var tabBar: FrameLayout
     private lateinit var tabIndicator: View
@@ -313,6 +322,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 when {
+                    overlayOpen -> closeSearchOverlay()
                     sheet.handleBack() -> Unit
                     tab == Tab.SHORTS && !searchActive && pages.isEmpty() && shorts.handleBack() -> Unit
                     field.hasFocus() -> leaveField()
@@ -1221,6 +1231,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
             sugLp.bottomMargin = bottom + dp(12) + dp(56) + dp(10)
             suggestions.layoutParams = sugLp
             applyListPadding()
+            applyOverlayInsets()
             pages.forEach { it.applyInsets() }
             placeMini()
             if (::sheet.isInitialized) root.post { sheet.applyGeometry() }
@@ -2456,7 +2467,13 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
         findViewById<ImageView>(R.id.searchIcon).setColorFilter(muted)
         clear.setColorFilter(muted)
 
-        searchButton.setOnClickListener { expandSearch(true) }
+        searchButton.setOnClickListener { openSearchOverlay("") }
+        // typing happens on the full search page; the bottom field only shows the query
+        field.isFocusable = false
+        field.isFocusableInTouchMode = false
+        field.isCursorVisible = false
+        field.setOnClickListener { openSearchOverlay(field.text.toString()) }
+        searchBar.setOnClickListener { openSearchOverlay(field.text.toString()) }
         searchBack.setOnClickListener { collapseSearch() }
 
         field.addTextChangedListener(object : TextWatcher {
@@ -2482,11 +2499,224 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
                 hideSuggestions()
             }
         }
-        clear.setOnClickListener {
-            field.setText("")
-            field.requestFocus()
-            showKeyboard()
+        clear.setOnClickListener { openSearchOverlay("") }
+        buildSearchOverlay()
+    }
+
+    // ================================================================ search page (typing)
+
+    private fun buildSearchOverlay() {
+        val text = Glass.textColor(this)
+        val muted = ColorUtils.setAlphaComponent(text, 140)
+        val ov = FrameLayout(this)
+        ov.setBackgroundColor(ContextCompat.getColor(this, R.color.app_bg))
+        ov.isClickable = true
+        ov.visibility = View.GONE
+
+        ovScroll = android.widget.ScrollView(this)
+        ovScroll.isFillViewport = true
+        ovScroll.clipToPadding = false
+        ovScroll.overScrollMode = View.OVER_SCROLL_NEVER
+        ovList = LinearLayout(this)
+        ovList.orientation = LinearLayout.VERTICAL
+        ovScroll.addView(ovList)
+        ov.addView(ovScroll, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        ovScroll.setOnTouchListener { _, e ->
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) hideKeyboardFrom(ovField)
+            false
         }
+
+        // top: glass back button + glass field
+        ovBar = LinearLayout(this)
+        ovBar.orientation = LinearLayout.HORIZONTAL
+        ovBar.gravity = Gravity.CENTER_VERTICAL
+        ovBar.clipChildren = false
+        val back = ImageView(this)
+        back.setImageResource(R.drawable.ic_back)
+        back.setColorFilter(text)
+        back.setPadding(dp(13), dp(13), dp(13), dp(13))
+        back.background = Glass.skin(this, null, false)
+        back.contentDescription = getString(R.string.back)
+        back.setOnClickListener { closeSearchOverlay() }
+        ovBar.addView(back, LinearLayout.LayoutParams(dp(48), dp(48)))
+
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.HORIZONTAL
+        box.gravity = Gravity.CENTER_VERTICAL
+        box.background = Glass.skin(this, dpf(24f), false)
+        box.setPadding(dp(16), 0, dp(6), 0)
+        val icon = ImageView(this)
+        icon.setImageResource(R.drawable.ic_search)
+        icon.setColorFilter(muted)
+        box.addView(icon, LinearLayout.LayoutParams(dp(18), dp(18)))
+        ovField = EditText(this)
+        ovField.background = null
+        ovField.hint = getString(R.string.search_hint)
+        ovField.setTextColor(text)
+        ovField.setHintTextColor(muted)
+        ovField.textSize = 16f
+        ovField.maxLines = 1
+        ovField.isSingleLine = true
+        ovField.imeOptions = EditorInfo.IME_ACTION_SEARCH
+        ovField.inputType = android.text.InputType.TYPE_CLASS_TEXT
+        box.addView(ovField, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(10) })
+        ovClear = ImageView(this)
+        ovClear.setImageResource(R.drawable.ic_close)
+        ovClear.setColorFilter(muted)
+        ovClear.setPadding(dp(10), dp(10), dp(10), dp(10))
+        ovClear.visibility = View.GONE
+        ovClear.setOnClickListener {
+            ovField.setText("")
+            ovField.requestFocus()
+            showKeyboardFor(ovField)
+        }
+        box.addView(ovClear, LinearLayout.LayoutParams(dp(38), dp(38)))
+        ovBar.addView(box, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(8) })
+        ov.addView(ovBar, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(48), Gravity.TOP).apply {
+            marginStart = dp(12)
+            marginEnd = dp(12)
+        })
+
+        ovField.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                val t = s?.toString().orEmpty()
+                ovClear.visibility = if (t.isEmpty()) View.GONE else View.VISIBLE
+                if (overlayOpen) updateOverlayList(t)
+            }
+        })
+        ovField.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE) {
+                submitOverlay(ovField.text.toString())
+                true
+            } else false
+        }
+        // above everything but the player
+        root.addView(ov, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        overlay = ov
+        applyOverlayInsets()
+    }
+
+    private fun applyOverlayInsets() {
+        val ov = overlay ?: return
+        val lp = ovBar.layoutParams as FrameLayout.LayoutParams
+        if (lp.topMargin != statusTop + dp(8)) {
+            lp.topMargin = statusTop + dp(8)
+            ovBar.layoutParams = lp
+        }
+        ovScroll.setPadding(0, statusTop + dp(64), 0, maxOf(navBottom, imeBottom) + dp(12))
+        ov.requestLayout()
+    }
+
+    private fun openSearchOverlay(initial: String) {
+        val ov = overlay ?: return
+        if (sheet.isOpen) sheet.collapse()
+        ov.animate().cancel()
+        ov.visibility = View.VISIBLE
+        ov.alpha = 0f
+        ov.animate().alpha(1f).setDuration(180).start()
+        ovBar.translationY = -dpf(12f)
+        ovBar.animate().translationY(0f).setDuration(260).setInterpolator(DecelerateInterpolator(1.6f)).start()
+        ovField.setText(initial)
+        ovField.setSelection(initial.length)
+        updateOverlayList(initial)
+        ovField.requestFocus()
+        showKeyboardFor(ovField)
+    }
+
+    private fun closeSearchOverlay() {
+        val ov = overlay ?: return
+        if (ov.visibility != View.VISIBLE) return
+        ovJob?.cancel()
+        hideKeyboardFrom(ovField)
+        ovField.clearFocus()
+        ov.animate().cancel()
+        ov.animate().alpha(0f).setDuration(150).withEndAction { ov.visibility = View.GONE }.start()
+    }
+
+    private fun submitOverlay(raw: String) {
+        val q = raw.trim()
+        if (q.isEmpty()) return
+        closeSearchOverlay()
+        search(q)
+    }
+
+    private fun showKeyboardFor(v: View) {
+        v.postDelayed({ getSystemService(InputMethodManager::class.java)?.showSoftInput(v, InputMethodManager.SHOW_IMPLICIT) }, 60)
+    }
+
+    private fun hideKeyboardFrom(v: View) {
+        getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(v.windowToken, 0)
+    }
+
+    /** History that matches what is typed (clock), then YouTube's suggestions (magnifier). */
+    private fun updateOverlayList(t: String) {
+        ovJob?.cancel()
+        val q = t.trim()
+        val recent = history.all().filter { q.isEmpty() || it.contains(q, ignoreCase = true) }.take(if (q.isEmpty()) 20 else 4)
+        fillOverlay(recent, emptyList())
+        if (q.isEmpty()) return
+        ovJob = lifecycleScope.launch {
+            delay(140)
+            val items = try {
+                withContext(Dispatchers.IO) { yt.suggestionExtractor.suggestionList(q) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emptyList()
+            }
+            if (overlayOpen && ovField.text.toString().trim() == q) {
+                fillOverlay(recent, items.filter { s -> recent.none { it.equals(s, ignoreCase = true) } }.take(12))
+            }
+        }
+    }
+
+    private fun fillOverlay(recent: List<String>, suggested: List<String>) {
+        ovList.removeAllViews()
+        val text = Glass.textColor(this)
+        val muted = ColorUtils.setAlphaComponent(text, 140)
+        fun row(label: String, fromHistory: Boolean) {
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.gravity = Gravity.CENTER_VERTICAL
+            row.setPadding(dp(20), 0, dp(8), 0)
+            val ta = obtainStyledAttributes(intArrayOf(android.R.attr.selectableItemBackground))
+            row.background = ta.getDrawable(0)
+            ta.recycle()
+            val icon = ImageView(this)
+            icon.setImageResource(if (fromHistory) R.drawable.ic_history else R.drawable.ic_search)
+            icon.setColorFilter(muted)
+            row.addView(icon, LinearLayout.LayoutParams(dp(20), dp(20)))
+            val tv = TextView(this)
+            tv.text = label
+            tv.textSize = 16f
+            tv.setTextColor(text)
+            tv.maxLines = 1
+            tv.ellipsize = android.text.TextUtils.TruncateAt.END
+            row.addView(tv, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(18) })
+            val fill = ImageView(this)
+            fill.setImageResource(R.drawable.ic_arrow_up_left)
+            fill.setColorFilter(muted)
+            fill.setPadding(dp(12), dp(12), dp(12), dp(12))
+            val tb = obtainStyledAttributes(intArrayOf(android.R.attr.selectableItemBackgroundBorderless))
+            fill.background = tb.getDrawable(0)
+            tb.recycle()
+            fill.setOnClickListener {
+                ovField.setText(label)
+                ovField.setSelection(label.length)
+            }
+            row.addView(fill, LinearLayout.LayoutParams(dp(46), dp(46)))
+            row.setOnClickListener { submitOverlay(label) }
+            if (fromHistory) row.setOnLongClickListener {
+                history.remove(label)
+                updateOverlayList(ovField.text.toString())
+                true
+            }
+            ovList.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)))
+        }
+        recent.forEach { row(it, true) }
+        suggested.forEach { row(it, false) }
     }
 
     private fun setSearchWidth(w: Int) {
@@ -2497,10 +2727,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
 
     private fun expandSearch(focus: Boolean) {
         if (searchActive) {
-            if (focus) {
-                field.requestFocus()
-                showKeyboard()
-            }
+            if (focus) openSearchOverlay(field.text.toString())
             return
         }
         val fromList: View = if (pages.isNotEmpty()) pageHost else listFor(tab)
@@ -2535,10 +2762,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
         // the same slide-and-fade as between the tabs
         if (fromList !== pageHost) crossfade(fromList, searchList, 1)
         placeMini()
-        if (focus) {
-            field.requestFocus()
-            showKeyboard()
-        }
+        if (focus) openSearchOverlay("")
     }
 
     private fun collapseSearch() {
@@ -2748,6 +2972,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
         val query = raw.trim()
         if (query.isEmpty()) return
         if (!searchActive) expandSearch(false)
+        if (overlayOpen) closeSearchOverlay()
         history.add(query)
         if (field.text.toString() != query) field.setText(query)
         leaveField()

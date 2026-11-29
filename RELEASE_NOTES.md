@@ -1,4 +1,5 @@
-## Lucent 1.8.0
+## Lucent 1.9.0
 
-- The "Lucent" title is made of glass: clear and bright at the top, fading into half transparent red at the bottom, with a light rim, a shine across the top and a soft red glow (in every title font)
-- Icon chooser: a new red colour in all four styles, matching the red logo
+- New search page like on YouTube: tapping search opens a full page with the field at the top and one clean list under it: your matching recent searches (clock) and YouTube's suggestions (magnifier); the arrow puts a suggestion into the field, long-press removes a recent search
+- Nothing overlaps it any more: the mini player and the bottom bar stay hidden behind it, and it opens every time
+- The results keep the familiar bottom search bar; tapping it opens the search page again with your query
