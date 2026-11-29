@@ -116,6 +116,15 @@ class Settings(ctx: Context) {
         get() = int("title_font", 0)
         set(v) = put("title_font", v)
 
+    /** Colour gradient in the app name's glass letters, and its colour. */
+    var titleGradient: Boolean
+        get() = bool("title_gradient", true)
+        set(v) = put("title_gradient", v)
+
+    var titleColor: Int
+        get() = int("title_color", 0)
+        set(v) = put("title_color", v)
+
     // ---- history
     var saveWatchHistory: Boolean
         get() = bool("save_watch_history", true)

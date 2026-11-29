@@ -127,6 +127,16 @@ private const val TOP_TABS_SPACE = 124
 
 private class TitleFont(val label: Int, val family: String, val style: Int, val size: Float, val spacing: Float)
 
+private val TITLE_COLORS = listOf(
+    R.string.color_red to android.graphics.Color.rgb(235, 40, 52),
+    R.string.color_blue to android.graphics.Color.rgb(50, 120, 255),
+    R.string.color_purple to android.graphics.Color.rgb(150, 80, 255),
+    R.string.color_green to android.graphics.Color.rgb(30, 190, 120),
+    R.string.color_orange to android.graphics.Color.rgb(255, 130, 30),
+    R.string.color_gold to android.graphics.Color.rgb(240, 190, 40),
+    R.string.color_pink to android.graphics.Color.rgb(255, 80, 170)
+)
+
 private val TITLE_FONTS = listOf(
     TitleFont(R.string.font_default, "sans-serif", android.graphics.Typeface.BOLD, 32f, -0.01f),
     TitleFont(R.string.font_thin, "sans-serif-thin", android.graphics.Typeface.NORMAL, 34f, 0.02f),
@@ -1379,6 +1389,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
         val t = homeTitle ?: return
         val f = TITLE_FONTS.getOrElse(settings.titleFont) { TITLE_FONTS[0] }
         t.setFont(android.graphics.Typeface.create(f.family, f.style), f.size, f.spacing)
+        t.tint = if (settings.titleGradient) TITLE_COLORS.getOrElse(settings.titleColor) { TITLE_COLORS[0] }.second else null
     }
 
     private fun setupTopTabs() {
@@ -2357,6 +2368,17 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
                     applyTitleFont()
                     refresh()
                 },
+                Row.Toggle(R.drawable.ic_palette, getString(R.string.title_gradient), getString(R.string.title_gradient_sub), settings.titleGradient) {
+                    settings.titleGradient = it
+                    applyTitleFont()
+                    refresh()
+                },
+                *(if (settings.titleGradient) arrayOf<Row>(Row.Choice(getString(R.string.title_color), null,
+                    TITLE_COLORS.map { getString(it.first) }, settings.titleColor.coerceIn(0, TITLE_COLORS.size - 1)) {
+                    settings.titleColor = it
+                    applyTitleFont()
+                    refresh()
+                }) else emptyArray()),
                 Row.Choice(getString(R.string.refraction), getString(R.string.refraction_sub),
                     refrSteps.map { if (it == 0) getString(R.string.off) else "$it%" },
                     refrSteps.indexOf(settings.refraction).let { if (it < 0) 2 else it }) {
@@ -3003,6 +3025,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
                     if (nextPage != null) rows.add(Row.Loading)
                 }
                 searchAdapter.submit(rows)
+                if (searchFilter == 0 && found.isNotEmpty()) findChannelFor(query)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -3015,6 +3038,105 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
                 )
             }
         }
+    }
+
+    private var channelJob: Job? = null
+
+    /**
+     * Like YouTube: when the search is (almost) a channel's name, that channel comes first,
+     * with a button to open it and its latest videos.
+     */
+    private fun findChannelFor(query: String) {
+        channelJob?.cancel()
+        channelJob = lifecycleScope.launch {
+            try {
+                val ch = withContext(Dispatchers.IO) {
+                    val h = yt.searchQHFactory.fromQuery(query, listOf(YoutubeSearchQueryHandlerFactory.CHANNELS), "")
+                    SearchInfo.getInfo(yt, h).relatedItems
+                        .filterIsInstance<org.schabi.newpipe.extractor.channel.ChannelInfoItem>().firstOrNull()
+                } ?: return@launch
+                fun norm(x: String) = x.lowercase().filter { it.isLetterOrDigit() }
+                val q = norm(query)
+                val n = norm(ch.name)
+                val match = q.length >= 3 && (n.startsWith(q) || q.startsWith(n) || (n.length >= 4 && q.contains(n)))
+                if (!match || currentQuery != query) return@launch
+                val card = channelCard(ch)
+                insertAfterHeader(listOf(Row.Custom(card)))
+                // latest videos under it
+                val videos = withContext(Dispatchers.IO) {
+                    val info = org.schabi.newpipe.extractor.channel.ChannelInfo.getInfo(yt, ch.url)
+                    val tab = info.tabs.firstOrNull { it.contentFilters.contains(org.schabi.newpipe.extractor.channel.tabs.ChannelTabs.VIDEOS) }
+                        ?: return@withContext emptyList()
+                    org.schabi.newpipe.extractor.channel.tabs.ChannelTabInfo.getInfo(yt, tab).relatedItems
+                        .filterIsInstance<StreamInfoItem>().mapNotNull { Video.from(this@MainActivity, it) }.take(10)
+                }
+                if (currentQuery != query || videos.isEmpty()) return@launch
+                val items = searchAdapter.items
+                val at = items.indexOfFirst { it is Row.Custom && it.view === card }
+                if (at < 0) return@launch
+                val rows = ArrayList(items)
+                rows.add(at + 1, Row.Strip(videos))
+                searchAdapter.submit(rows)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // no channel card then
+            }
+        }
+    }
+
+    private fun insertAfterHeader(extra: List<Row>) {
+        val rows = ArrayList(searchAdapter.items)
+        val at = rows.indexOfFirst { it is Row.Chips }.let { if (it < 0) 1 else it + 1 }.coerceAtMost(rows.size)
+        rows.addAll(at, extra)
+        val lm = searchList.layoutManager as LinearLayoutManager
+        val atTop = lm.findFirstVisibleItemPosition() <= 1
+        searchAdapter.submit(rows)
+        if (atTop) searchList.scrollToPosition(0)
+    }
+
+    private fun channelCard(ch: org.schabi.newpipe.extractor.channel.ChannelInfoItem): View {
+        val text = Glass.textColor(this)
+        val muted = ColorUtils.setAlphaComponent(text, 150)
+        val card = LinearLayout(this)
+        card.orientation = LinearLayout.VERTICAL
+        card.setPadding(dp(16), dp(8), dp(16), dp(14))
+        card.layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        val top = LinearLayout(this)
+        top.orientation = LinearLayout.HORIZONTAL
+        top.gravity = Gravity.CENTER_VERTICAL
+        val avatar = ImageView(this)
+        avatar.load(Format.pick(ch.thumbnails, 240)) { transformations(coil.transform.CircleCropTransformation()) }
+        top.addView(avatar, LinearLayout.LayoutParams(dp(76), dp(76)))
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        val name = TextView(this)
+        name.text = ch.name
+        name.textSize = 21f
+        name.setTextColor(text)
+        name.setTypeface(name.typeface, android.graphics.Typeface.BOLD)
+        name.maxLines = 2
+        col.addView(name)
+        val sub = TextView(this)
+        sub.text = Format.joinDot(
+            if (ch.subscriberCount > 0) getString(R.string.subscribers, Format.count(this, ch.subscriberCount)) else null,
+            if (ch.streamCount > 0) getString(R.string.n_videos, ch.streamCount.toInt()) else null
+        )
+        sub.textSize = 13f
+        sub.setTextColor(muted)
+        col.addView(sub)
+        top.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(16) })
+        card.addView(top)
+        val open = TextView(this)
+        open.text = getString(R.string.view_channel)
+        open.textSize = 15f
+        open.gravity = Gravity.CENTER
+        open.setTextColor(text)
+        open.background = Glass.pill(this, dpf(22f))
+        open.setOnClickListener { openChannel(ch.url) }
+        card.addView(open, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply { topMargin = dp(14) })
+        card.setOnClickListener { openChannel(ch.url) }
+        return card
     }
 
     private fun loadMoreSearch() {

@@ -1,5 +1,5 @@
-## Lucent 1.9.0
+## Lucent 1.10.0
 
-- New search page like on YouTube: tapping search opens a full page with the field at the top and one clean list under it: your matching recent searches (clock) and YouTube's suggestions (magnifier); the arrow puts a suggestion into the field, long-press removes a recent search
-- Nothing overlaps it any more: the mini player and the bottom bar stay hidden behind it, and it opens every time
-- The results keep the familiar bottom search bar; tapping it opens the search page again with your query
+- Shorts: the progress bar sits above the bottom bar instead of running into it
+- Search: when you search for a channel's name, that channel comes first, like on YouTube, with its picture, subscribers, a "View channel" button and its latest videos
+- Settings → Appearance: the colour gradient of the "Lucent" title can be turned off, and its colour chosen (red, blue, purple, green, orange, gold, pink)

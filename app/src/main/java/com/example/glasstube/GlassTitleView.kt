@@ -30,6 +30,14 @@ class GlassTitleView(context: Context) : View(context) {
     private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
     private var night = Glass.isNight(context)
 
+    /** Colour the letters fade into at the bottom; null = plain letters, no gradient. */
+    var tint: Int? = Color.rgb(235, 40, 52)
+        set(v) {
+            field = v
+            shaders()
+            invalidate()
+        }
+
     init {
         setLayerType(LAYER_TYPE_SOFTWARE, null) // the blur glow needs it
     }
@@ -65,18 +73,32 @@ class GlassTitleView(context: Context) : View(context) {
         val top = base + fm.ascent * 0.8f
         val bottom = base + fm.descent
         val clear = if (night) Color.argb(245, 255, 255, 255) else Color.argb(235, 40, 40, 48)
-        // top: clear glass, bottom: half transparent red glass
+        val t = tint
+        if (t == null) {
+            fill.shader = null
+            fill.color = Glass.textColor(context)
+            glow.color = Color.TRANSPARENT
+            rim.shader = null
+            rim.color = Color.TRANSPARENT
+            shine.shader = null
+            shine.color = Color.TRANSPARENT
+            return
+        }
+        val mid = androidx.core.graphics.ColorUtils.blendARGB(t, Color.WHITE, 0.45f)
+        // top: clear glass, bottom: half transparent coloured glass
         fill.shader = LinearGradient(0f, top, 0f, bottom,
-            intArrayOf(clear, Color.argb(if (night) 215 else 230, 255, 120, 120), Color.argb(150, 235, 40, 52)),
+            intArrayOf(clear, androidx.core.graphics.ColorUtils.setAlphaComponent(mid, if (night) 215 else 230),
+                androidx.core.graphics.ColorUtils.setAlphaComponent(t, 150)),
             floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
         rim.strokeWidth = 1.1f * d
         rim.shader = LinearGradient(0f, top, 0f, bottom,
-            intArrayOf(Color.argb(210, 255, 255, 255), Color.argb(70, 255, 220, 220), Color.argb(120, 255, 140, 140)),
+            intArrayOf(Color.argb(210, 255, 255, 255), androidx.core.graphics.ColorUtils.setAlphaComponent(androidx.core.graphics.ColorUtils.blendARGB(t, Color.WHITE, 0.8f), 70),
+                androidx.core.graphics.ColorUtils.setAlphaComponent(androidx.core.graphics.ColorUtils.blendARGB(t, Color.WHITE, 0.5f), 120)),
             floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
         // the shine: a bright band on the upper part of the letters
         shine.shader = LinearGradient(0f, top, 0f, top + (bottom - top) * 0.42f,
             intArrayOf(Color.argb(170, 255, 255, 255), Color.argb(0, 255, 255, 255)), null, Shader.TileMode.CLAMP)
-        glow.color = Color.argb(if (night) 120 else 80, 255, 40, 50)
+        glow.color = androidx.core.graphics.ColorUtils.setAlphaComponent(t, if (night) 120 else 80)
         glow.maskFilter = BlurMaskFilter(9 * d, BlurMaskFilter.Blur.NORMAL)
     }
 
@@ -87,7 +109,7 @@ class GlassTitleView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         if (text.isEmpty()) return
-        if (fill.shader == null) shaders()
+        if (fill.shader == null && tint != null) shaders()
         val x = 6 * d
         val y = baseline()
         canvas.drawText(text, x, y + 2 * d, glow)

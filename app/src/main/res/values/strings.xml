@@ -209,4 +209,15 @@
     <string name="font_mono">Mono</string>
     <string name="font_script">Script</string>
     <string name="icon_color_red">red</string>
+    <string name="view_channel">View channel</string>
+    <string name="title_gradient">Colour gradient in the title</string>
+    <string name="title_gradient_sub">The glass letters of “Lucent” fade into a colour</string>
+    <string name="title_color">Title colour</string>
+    <string name="color_red">Red</string>
+    <string name="color_blue">Blue</string>
+    <string name="color_purple">Purple</string>
+    <string name="color_green">Green</string>
+    <string name="color_orange">Orange</string>
+    <string name="color_gold">Gold</string>
+    <string name="color_pink">Pink</string>
 </resources>

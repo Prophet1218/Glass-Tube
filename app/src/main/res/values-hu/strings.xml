@@ -208,4 +208,15 @@
     <string name="font_mono">Gépírás</string>
     <string name="font_script">Kézírás</string>
     <string name="icon_color_red">piros</string>
+    <string name="view_channel">Csatorna megtekintése</string>
+    <string name="title_gradient">Színátmenet a címen</string>
+    <string name="title_gradient_sub">A „Lucent” üvegbetűi színbe mennek át</string>
+    <string name="title_color">Cím színe</string>
+    <string name="color_red">Piros</string>
+    <string name="color_blue">Kék</string>
+    <string name="color_purple">Lila</string>
+    <string name="color_green">Zöld</string>
+    <string name="color_orange">Narancs</string>
+    <string name="color_gold">Arany</string>
+    <string name="color_pink">Rózsaszín</string>
 </resources>

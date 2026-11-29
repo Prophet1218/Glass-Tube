@@ -526,9 +526,10 @@ class ShortsPager(
             v.findViewById<View>(R.id.spinner).visibility = View.GONE
             val bottom = bottomInset()
             val info = v.findViewById<View>(R.id.info)
-            info.setPadding(info.paddingLeft, 0, info.paddingRight, bottom + dp(20))
+            info.setPadding(info.paddingLeft, 0, info.paddingRight, bottom + dp(30))
             val seek = v.findViewById<GlassSeekBar>(R.id.seek)
-            (seek.layoutParams as FrameLayout.LayoutParams).bottomMargin = bottom - dp(6)
+            // above the bottom bar, not into it
+            (seek.layoutParams as FrameLayout.LayoutParams).bottomMargin = bottom + dp(6)
             seek.sidePadding = 16 * density
             seek.restThickness = 3 * density
             val slot = v.findViewById<FrameLayout>(R.id.playerSlot)
