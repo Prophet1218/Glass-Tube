@@ -1926,16 +1926,38 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
         }
     }
 
+    /** What is on screen under the top page (the page before it, or the tab's list). */
+    private fun underneath(): List<View> {
+        if (pages.isNotEmpty()) return listOf(pages.last().view)
+        val v = ArrayList<View>()
+        val list = if (searchActive) searchList else listFor(tab)
+        v.add(list)
+        if (list === homeList && ::homeHeaderView.isInitialized) v.add(homeHeaderView)
+        return v
+    }
+
+    private val pageEase = android.view.animation.PathInterpolator(0.2f, 0.9f, 0.1f, 1f)
+
     private fun pushPage(page: PageView) {
         if (field.hasFocus()) leaveField()
+        val under = underneath()
         pages.add(page)
         pageHost.addView(page.view)
-        page.view.translationX = root.width.toFloat()
-        page.view.animate().translationX(0f).setDuration(320L)
-            .setInterpolator(DecelerateInterpolator(2f))
+        val w = root.width.toFloat()
+        page.view.translationX = w
+        page.view.animate().translationX(0f).setDuration(380L)
+            .setInterpolator(pageEase)
             .setUpdateListener { root.invalidate() }
-            .withEndAction { showContent() }
+            .withEndAction {
+                showContent()
+                under.forEach { it.translationX = 0f; it.alpha = 1f }
+            }
             .start()
+        // the old screen slides a little to the left and dims, like on iOS
+        under.forEach {
+            it.animate().cancel()
+            it.animate().translationX(-w * 0.28f).alpha(0.6f).setDuration(380L).setInterpolator(pageEase).start()
+        }
     }
 
     private fun popPage(animate: Boolean = true) {
@@ -1946,8 +1968,16 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
             pageHost.removeView(page.view)
             return
         }
-        page.view.animate().translationX(root.width.toFloat()).setDuration(260L)
-            .setInterpolator(DecelerateInterpolator())
+        val w = root.width.toFloat()
+        val under = underneath()
+        under.forEach {
+            it.animate().cancel()
+            it.translationX = -w * 0.28f
+            it.alpha = 0.6f
+            it.animate().translationX(0f).alpha(1f).setDuration(320L).setInterpolator(pageEase).start()
+        }
+        page.view.animate().translationX(w).setDuration(320L)
+            .setInterpolator(pageEase)
             .setUpdateListener { root.invalidate() }
             .withEndAction { pageHost.removeView(page.view) }
             .start()
@@ -1976,21 +2006,45 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
 
     // ---- channel page
 
-    private fun openChannel(url: String) {
-        val p = PageView("")
+    private fun openChannel(url: String, knownName: String? = null, knownAvatar: String? = null) {
+        val p = PageView(knownName ?: "")
+        // rows fade in instead of popping in
+        p.list.itemAnimator = androidx.recyclerview.widget.DefaultItemAnimator().apply {
+            addDuration = 220
+            removeDuration = 120
+            moveDuration = 220
+            changeDuration = 0
+            supportsChangeAnimations = false
+        }
+        // the header is there from the start (with what is already known), and filled in place
+        val header = LayoutInflater.from(this).inflate(R.layout.view_channel_header, p.list, false)
+        header.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        header.findViewById<RatioFrameLayout>(R.id.bannerBox).apply {
+            ratio = 4f
+            visibility = View.GONE
+        }
+        header.findViewById<TextView>(R.id.name).text = knownName ?: ""
+        header.findViewById<TextView>(R.id.subs).text = ""
+        header.findViewById<TextView>(R.id.about).visibility = View.GONE
+        if (knownAvatar != null) header.findViewById<ImageView>(R.id.avatar).load(knownAvatar) { transformations(CircleCropTransformation()) }
         pushPage(p)
-        p.adapter.submit(listOf(Row.Loading))
+        p.adapter.submit(listOf(Row.Custom(header), Row.Loading))
         p.job = lifecycleScope.launch {
             try {
                 val info = withContext(Dispatchers.IO) { org.schabi.newpipe.extractor.channel.ChannelInfo.getInfo(yt, url) }
                 p.setTitle(info.name)
-                val header = LayoutInflater.from(this@MainActivity).inflate(R.layout.view_channel_header, p.list, false)
-                header.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 val banner = Format.pick(info.banners, 1280)
                 val bannerBox = header.findViewById<RatioFrameLayout>(R.id.bannerBox)
-                bannerBox.ratio = 4f
-                if (banner != null) header.findViewById<ImageView>(R.id.banner).load(banner) { crossfade(150) } else bannerBox.visibility = View.GONE
-                header.findViewById<ImageView>(R.id.avatar).load(Format.pick(info.avatars, 200)) { transformations(CircleCropTransformation()) }
+                if (banner != null) {
+                    bannerBox.visibility = View.VISIBLE
+                    bannerBox.alpha = 0f
+                    bannerBox.animate().alpha(1f).setDuration(220).start()
+                    header.findViewById<ImageView>(R.id.banner).load(banner) { crossfade(150) }
+                }
+                if (knownAvatar == null) header.findViewById<ImageView>(R.id.avatar).load(Format.pick(info.avatars, 200)) {
+                    transformations(CircleCropTransformation())
+                    crossfade(150)
+                }
                 header.findViewById<TextView>(R.id.name).text = info.name
                 header.findViewById<TextView>(R.id.subs).text =
                     if (info.subscriberCount > 0) getString(R.string.subscribers, Format.count(this@MainActivity, info.subscriberCount)) else ""
@@ -2022,9 +2076,9 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
                         })
                     }
                     val handler = tabs.getOrNull(index)?.first
-                    p.adapter.submit(listOf(Row.Custom(header), Row.Loading))
+                    p.adapter.submitAnimated(listOf(Row.Custom(header), Row.Loading))
                     if (handler == null) {
-                        p.adapter.submit(listOf(Row.Custom(header), Row.Message(getString(R.string.nothing_here))))
+                        p.adapter.submitAnimated(listOf(Row.Custom(header), Row.Message(getString(R.string.nothing_here))))
                         return
                     }
                     var next: Page? = null
@@ -2070,7 +2124,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
                             if (items.isEmpty()) rows.add(Row.Message(getString(R.string.nothing_here)))
                             rows.addAll(items)
                             if (Page.isValid(next)) rows.add(Row.Loading)
-                            p.adapter.submit(rows)
+                            p.adapter.submitAnimated(rows)
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
@@ -2202,7 +2256,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
             val rows = ArrayList<Row>()
             if (syncing) rows.add(Row.Loading)
             if (list.isEmpty() && !syncing) rows.add(Row.Message(getString(R.string.subscriptions_empty)))
-            list.forEach { c -> rows.add(Row.ChannelRow(c.name, c.avatar, null) { openChannel(c.url) }) }
+            list.forEach { c -> rows.add(Row.ChannelRow(c.name, c.avatar, null) { openChannel(c.url, c.name, c.avatar) }) }
             p.adapter.submit(rows)
         }
         val signed = Account.isSignedIn(this)
@@ -2980,7 +3034,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
                     if (item.subscriberCount > 0) getString(R.string.subscribers, Format.count(this, item.subscriberCount)) else null,
                     item.description?.takeIf { it.isNotBlank() }
                 )
-            ) { openChannel(item.url) }
+            ) { openChannel(item.url, item.name, Format.pick(item.thumbnails, 200)) }
             is org.schabi.newpipe.extractor.playlist.PlaylistInfoItem -> Row.Menu(
                 R.drawable.ic_playlist, item.name,
                 Format.joinDot(item.uploaderName, if (item.streamCount > 0) getString(R.string.n_videos, item.streamCount.toInt()) else null),
@@ -3116,9 +3170,9 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
         open.gravity = Gravity.CENTER
         open.setTextColor(text)
         open.background = Glass.pill(this, dpf(22f))
-        open.setOnClickListener { openChannel(ch.url) }
+        open.setOnClickListener { openChannel(ch.url, ch.name, Format.pick(ch.thumbnails, 200)) }
         card.addView(open, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply { topMargin = dp(14) })
-        card.setOnClickListener { openChannel(ch.url) }
+        card.setOnClickListener { openChannel(ch.url, ch.name, Format.pick(ch.thumbnails, 200)) }
         return card
     }
 
