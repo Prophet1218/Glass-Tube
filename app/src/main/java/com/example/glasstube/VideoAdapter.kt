@@ -94,7 +94,6 @@ fun Row.key(): String = when (this) {
     is Row.Group -> "group:$key"
     is Row.VideoRow -> "video:${video.id}"
     is Row.History -> "history:$query"
-    is Row.Custom -> "custom:" + System.identityHashCode(view)
     is Row.Comment -> if (id.isNotEmpty()) "comment:$id" else "obj:" + System.identityHashCode(this)
     Row.Loading -> "loading"
     else -> "obj:" + System.identityHashCode(this)
