@@ -11,7 +11,7 @@ android {
         applicationId = "com.example.glasstube"
         minSdk = 26
         targetSdk = 35
-        versionCode = 44
+        versionCode = 46
         versionName = "1.10.1"
     }
 
