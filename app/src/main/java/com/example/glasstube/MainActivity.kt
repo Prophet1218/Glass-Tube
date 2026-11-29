@@ -3007,17 +3007,29 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
         searchAdapter.submit(searchHeader(query) + Row.Loading)
         searchList.scrollToPosition(0)
 
+        channelJob?.cancel()
         searchJob = lifecycleScope.launch {
             try {
+                // the matching channel is looked up at the same time, and shown together with
+                // the results (not popping in later)
+                val channel = if (searchFilter == 0) async(Dispatchers.IO) {
+                    try { channelFor(query) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+                } else null
                 val (handler, info) = withContext(Dispatchers.IO) {
                     val h = yt.searchQHFactory.fromQuery(query, listOf(searchFilters()[searchFilter]), "")
                     h to SearchInfo.getInfo(yt, h)
                 }
+                // give the channel a moment more if it isn't there yet, then go without it
+                val ch = channel?.let { d -> kotlinx.coroutines.withTimeoutOrNull(1800) { d.await() }.also { if (it == null) d.cancel() } }
                 if (currentQuery != query) return@launch
                 queryHandler = handler
                 val found = resultRows(info.relatedItems)
                 nextPage = info.nextPage.takeIf { Page.isValid(it) }
                 val rows = ArrayList<Row>(searchHeader(query))
+                if (ch != null && found.isNotEmpty()) {
+                    rows.add(Row.Custom(channelCard(ch.first)))
+                    if (ch.second.isNotEmpty()) rows.add(Row.Strip(ch.second))
+                }
                 if (found.isEmpty()) {
                     rows.add(Row.Message(getString(R.string.no_results)))
                 } else {
@@ -3025,7 +3037,6 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
                     if (nextPage != null) rows.add(Row.Loading)
                 }
                 searchAdapter.submit(rows)
-                if (searchFilter == 0 && found.isNotEmpty()) findChannelFor(query)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -3043,56 +3054,28 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
     private var channelJob: Job? = null
 
     /**
-     * Like YouTube: when the search is (almost) a channel's name, that channel comes first,
-     * with a button to open it and its latest videos.
+     * Like YouTube: when the search is (almost) a channel's name, that channel comes first, with
+     * a button to open it and its latest videos. Runs on a background thread.
      */
-    private fun findChannelFor(query: String) {
-        channelJob?.cancel()
-        channelJob = lifecycleScope.launch {
-            try {
-                val ch = withContext(Dispatchers.IO) {
-                    val h = yt.searchQHFactory.fromQuery(query, listOf(YoutubeSearchQueryHandlerFactory.CHANNELS), "")
-                    SearchInfo.getInfo(yt, h).relatedItems
-                        .filterIsInstance<org.schabi.newpipe.extractor.channel.ChannelInfoItem>().firstOrNull()
-                } ?: return@launch
-                fun norm(x: String) = x.lowercase().filter { it.isLetterOrDigit() }
-                val q = norm(query)
-                val n = norm(ch.name)
-                val match = q.length >= 3 && (n.startsWith(q) || q.startsWith(n) || (n.length >= 4 && q.contains(n)))
-                if (!match || currentQuery != query) return@launch
-                val card = channelCard(ch)
-                insertAfterHeader(listOf(Row.Custom(card)))
-                // latest videos under it
-                val videos = withContext(Dispatchers.IO) {
-                    val info = org.schabi.newpipe.extractor.channel.ChannelInfo.getInfo(yt, ch.url)
-                    val tab = info.tabs.firstOrNull { it.contentFilters.contains(org.schabi.newpipe.extractor.channel.tabs.ChannelTabs.VIDEOS) }
-                        ?: return@withContext emptyList()
-                    org.schabi.newpipe.extractor.channel.tabs.ChannelTabInfo.getInfo(yt, tab).relatedItems
-                        .filterIsInstance<StreamInfoItem>().mapNotNull { Video.from(this@MainActivity, it) }.take(10)
-                }
-                if (currentQuery != query || videos.isEmpty()) return@launch
-                val items = searchAdapter.items
-                val at = items.indexOfFirst { it is Row.Custom && it.view === card }
-                if (at < 0) return@launch
-                val rows = ArrayList(items)
-                rows.add(at + 1, Row.Strip(videos))
-                searchAdapter.submit(rows)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // no channel card then
-            }
+    private fun channelFor(query: String): Pair<org.schabi.newpipe.extractor.channel.ChannelInfoItem, List<Video>>? {
+        val h = yt.searchQHFactory.fromQuery(query, listOf(YoutubeSearchQueryHandlerFactory.CHANNELS), "")
+        val ch = SearchInfo.getInfo(yt, h).relatedItems
+            .filterIsInstance<org.schabi.newpipe.extractor.channel.ChannelInfoItem>().firstOrNull() ?: return null
+        fun norm(x: String) = x.lowercase().filter { it.isLetterOrDigit() }
+        val q = norm(query)
+        val n = norm(ch.name)
+        val match = q.length >= 3 && (n.startsWith(q) || q.startsWith(n) || (n.length >= 4 && q.contains(n)))
+        if (!match) return null
+        val videos = try {
+            val info = org.schabi.newpipe.extractor.channel.ChannelInfo.getInfo(yt, ch.url)
+            val tab = info.tabs.firstOrNull { it.contentFilters.contains(org.schabi.newpipe.extractor.channel.tabs.ChannelTabs.VIDEOS) }
+            if (tab == null) emptyList()
+            else org.schabi.newpipe.extractor.channel.tabs.ChannelTabInfo.getInfo(yt, tab).relatedItems
+                .filterIsInstance<StreamInfoItem>().mapNotNull { Video.from(this, it) }.take(10)
+        } catch (e: Exception) {
+            emptyList()
         }
-    }
-
-    private fun insertAfterHeader(extra: List<Row>) {
-        val rows = ArrayList(searchAdapter.items)
-        val at = rows.indexOfFirst { it is Row.Chips }.let { if (it < 0) 1 else it + 1 }.coerceAtMost(rows.size)
-        rows.addAll(at, extra)
-        val lm = searchList.layoutManager as LinearLayoutManager
-        val atTop = lm.findFirstVisibleItemPosition() <= 1
-        searchAdapter.submit(rows)
-        if (atTop) searchList.scrollToPosition(0)
+        return ch to videos
     }
 
     private fun channelCard(ch: org.schabi.newpipe.extractor.channel.ChannelInfoItem): View {
