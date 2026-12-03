@@ -193,7 +193,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
     private lateinit var shorts: ShortsPager
     private lateinit var sheet: PlayerSheet
 
-    private var lens: LensEffect? = null
+    private var glass: com.example.glasstube.ui.glass.GlassHost? = null
     private var lensOn = false
     private var statusTop = 0
     private var navBottom = 0
@@ -659,18 +659,17 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
     // ================================================================ glass
 
     private fun setupGlass() {
+        // Kyant's liquid glass (Backdrop library): the content becomes the backdrop, the glass
+        // pieces are drawn over it where the bars and buttons are
         lensOn = Glass.lensSupported() && try {
-            lens = LensEffect(content).apply {
-                // same defaults as Glass Browser's "liquid" glass
-                setParams(dpf(30f), dpf(30f), 0.06f)
-                setRim(0, 1f)
-                setConvex(0f, 0f)
-            }
+            glass = com.example.glasstube.ui.glass.GlassHost(root, content, Glass.isNight(this),
+                ContextCompat.getColor(this, R.color.app_bg))
             true
         } catch (e: Throwable) {
-            lens = null
+            glass = null
             false
         }
+        Glass.kyant = lensOn
         applySkins()
         setupTopTabs()
         root.viewTreeObserver.addOnPreDrawListener {
@@ -729,7 +728,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
         out.set(l, t, l + v.width * v.scaleX, t + v.height * v.scaleY)
     }
 
-    private fun slot(l: LensEffect, index: Int, v: View, radius: Float?, extra: Float = 1f, refr: Float = 1f) {
+    private fun slot(l: com.example.glasstube.ui.glass.GlassHost, index: Int, v: View, radius: Float?, extra: Float = 1f, refr: Float = 1f) {
         if (v.visibility != View.VISIBLE || v.alpha < 0.02f || v.width == 0 || extra < 0.02f) {
             l.clearSlot(index)
             return
@@ -747,7 +746,9 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
     }
 
     private fun updateLens() {
-        val l = lens ?: return
+        val l = glass ?: return
+        l.dispersion = Glass.dispersion
+        l.refraction = Glass.refraction
         val dockOn = dock.visibility == View.VISIBLE && dock.alpha > 0.02f
         if (dockOn) {
             // the pressed capsule is a magnifying drop of glass, through a hole in the bar's frost
@@ -1570,7 +1571,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
         val lp = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP)
         lp.topMargin = statusTop
         // above the content (so the glass refracts the list), below the dock and the player
-        root.addView(homeHeaderView, root.indexOfChild(content) + 1, lp)
+        root.addView(homeHeaderView, root.indexOfChild(glass?.hostView ?: content) + 1, lp)
         homeHeaderView.visibility = homeList.visibility
         homeHeaderView.addOnLayoutChangeListener { _, _, t, _, b, _, ot, _, ob ->
             if (b - t != ob - ot) root.post { applyListPadding() }
@@ -2521,14 +2522,14 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
                     refrSteps.indexOf(settings.refraction).let { if (it < 0) 2 else it }) {
                     settings.refraction = refrSteps[it]
                     Glass.refraction = refrSteps[it] / 100f
-                    lens?.apply()
+                    updateLens()
                     root.invalidate()
                     refresh()
                 },
                 Row.Toggle(R.drawable.ic_palette, getString(R.string.dispersion), getString(R.string.dispersion_sub), settings.dispersion, enabled = !settings.reduceTransparency) {
                     settings.dispersion = it
                     Glass.dispersion = it
-                    lens?.apply()
+                    updateLens()
                     root.invalidate()
                 },
                 Row.Toggle(R.drawable.ic_palette, getString(R.string.reduce_transparency), getString(R.string.reduce_transparency_sub), settings.reduceTransparency) {

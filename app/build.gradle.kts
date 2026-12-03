@@ -1,18 +1,21 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
     namespace = "com.example.glasstube"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.example.glasstube"
         minSdk = 26
         targetSdk = 35
-        versionCode = 51
-        versionName = "1.12.2"
+        versionCode = 52
+        versionName = "1.13.0"
     }
 
     // Fixed signing key kept in the repo, so APKs built on GitHub and in Android Studio
@@ -42,8 +45,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
+    buildFeatures {
+        compose = true
     }
 
     lint {
@@ -62,6 +65,12 @@ android {
                 "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
             )
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
     }
 }
 
@@ -87,6 +96,11 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:1.6.1")
     implementation("androidx.media3:media3-ui:1.6.1")
     implementation("androidx.media3:media3-session:1.6.1")
+
+    // Liquid glass: Kyant's Backdrop library (Compose), hosted under the views
+    implementation("io.github.kyant0:backdrop:1.0.6")
+    implementation("androidx.compose.ui:ui:1.10.3")
+    implementation("androidx.compose.foundation:foundation:1.10.3")
 
     // Thumbnails
     implementation("io.coil-kt:coil:2.7.0")

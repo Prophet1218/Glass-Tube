@@ -26,6 +26,9 @@ object Glass {
     /** Colour fringing at the edges of every liquid glass surface. */
     var dispersion = false
 
+    /** Kyant's glass draws blur, tint and rim itself; the views' skins only keep a faint sheen. */
+    var kyant = false
+
     /** Strength of the refraction of every liquid glass surface (1 = normal, 0 = none). */
     var refraction = 1f
 
@@ -60,7 +63,13 @@ object Glass {
         val night = isNight(ctx)
         val skin = GlassSkinDrawable(ctx.resources.displayMetrics.density)
         skin.cornerRadius = radius
-        if (lens) {
+        if (lens && kyant) {
+            skin.setTint(0.15f, null)
+            skin.setFrost(Color.TRANSPARENT)
+            skin.setRim(false)
+            skin.setContentColor(textColor(ctx))
+            return skin
+        } else if (lens) {
             skin.setTint(0.45f, null)
             skin.setFrost(if (night) Color.argb(110, 22, 24, 30) else Color.argb(150, 250, 250, 252))
         } else {
