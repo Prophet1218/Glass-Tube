@@ -1,4 +1,3 @@
-## Lucent 1.11.0
+## Lucent 1.11.1
 
-- Pull down at the top of the home page to refresh it
-- New "Recent" tab at the top of the home page: recently uploaded videos (YouTube's "Recently uploaded" home filter when signed in, otherwise the newest videos of your subscriptions)
+- The pull-to-refresh ball on the home page is liquid glass now, with a crisp spinner inside

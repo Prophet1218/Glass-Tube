@@ -251,6 +251,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
     private val homeScrollCache = arrayOfNulls<android.os.Parcelable>(4)
     private val homeContCache = arrayOfNulls<String>(4)
     private lateinit var homeRefresh: androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+    private var refreshCircle: View? = null
     private var kioskEx: org.schabi.newpipe.extractor.kiosk.KioskExtractor<*>? = null
     private var kioskNext: Page? = null
     private var homeContinuation: String? = null
@@ -279,10 +280,20 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
         content = findViewById(R.id.content)
         homeList = findViewById(R.id.homeList)
         homeRefresh = findViewById(R.id.homeRefresh)
-        homeRefresh.setColorSchemeColors(Color.rgb(235, 40, 52), Glass.textColor(this))
-        homeRefresh.setProgressBackgroundColorSchemeColor(
-            if (Glass.isNight(this)) Color.rgb(36, 38, 46) else Color.WHITE
-        )
+        homeRefresh.setColorSchemeColors(Glass.textColor(this), Color.rgb(235, 40, 52))
+        // the refresh circle is a little ball of liquid glass (its lens is set in updateLens)
+        refreshCircle = try {
+            val f = androidx.swiperefreshlayout.widget.SwipeRefreshLayout::class.java.getDeclaredField("mCircleView")
+            f.isAccessible = true
+            (f.get(homeRefresh) as? View)?.apply {
+                background = Glass.skin(this@MainActivity, null, lensOn)
+                elevation = 0f
+                outlineProvider = ViewOutlineProvider.BACKGROUND
+            }
+        } catch (e: Exception) {
+            homeRefresh.setProgressBackgroundColorSchemeColor(if (Glass.isNight(this)) Color.rgb(36, 38, 46) else Color.WHITE)
+            null
+        }
         homeRefresh.setOnRefreshListener {
             loadHome()
             val job = homeJob
@@ -653,6 +664,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
         searchBack.background = Glass.skin(this, null, lensOn)
         searchBar.background = Glass.skin(this, null, lensOn)
         suggestions.background = Glass.skin(this, dpf(24f), lensOn)
+        refreshCircle?.background = Glass.skin(this, null, lensOn)
         suggestions.outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) {
                 outline.setRoundRect(0, 0, view.width, view.height, dpf(24f))
@@ -727,7 +739,12 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
             }
             slot(l, 2, tabBar, null)
             slot(l, 3, if (searchBar.visibility == View.VISIBLE) searchBar else searchButton, null)
-            slot(l, 4, searchBack, null, refr = 0.8f)
+            val rc = refreshCircle
+            if (!searchActive && rc != null && rc.visibility == View.VISIBLE && homeList.visibility == View.VISIBLE && rc.top + rc.height > 0) {
+                slot(l, 4, rc, null, refr = 0.8f)
+            } else {
+                slot(l, 4, searchBack, null, refr = 0.8f)
+            }
         } else {
             for (i in listOf(0, 2, 3, 4)) l.clearSlot(i)
         }
