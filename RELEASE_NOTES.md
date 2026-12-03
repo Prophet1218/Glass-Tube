@@ -1,4 +1,4 @@
-## Lucent 1.12.0
+## Lucent 1.12.1
 
-- Refresh ball: the spinning ring and arrow are white with a soft white glow like the tab icons, and the glass only bends faintly at its rim so the ring inside stays clean
-- Swipe sideways on the home page to move between its tabs (Home, Subscriptions, Recent, Live); the capsule follows
+- Pull to refresh keeps the current videos on screen until the new ones arrive (no more empty page with only the spinner)
+- The refresh ball is a clear glass ball with a shine and a light rim, so it stands out on the dark page

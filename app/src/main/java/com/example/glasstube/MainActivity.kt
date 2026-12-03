@@ -252,6 +252,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
     private val homeContCache = arrayOfNulls<String>(4)
     private lateinit var homeRefresh: androidx.swiperefreshlayout.widget.SwipeRefreshLayout
     private var refreshCircle: View? = null
+    private var homeRefreshing = false
     private var kioskEx: org.schabi.newpipe.extractor.kiosk.KioskExtractor<*>? = null
     private var kioskNext: Page? = null
     private var homeContinuation: String? = null
@@ -286,7 +287,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
             val f = androidx.swiperefreshlayout.widget.SwipeRefreshLayout::class.java.getDeclaredField("mCircleView")
             f.isAccessible = true
             (f.get(homeRefresh) as? View)?.apply {
-                background = Glass.skin(this@MainActivity, null, lensOn)
+                background = Glass.iconTile(this@MainActivity, dpf(20f))
                 elevation = 0f
                 outlineProvider = ViewOutlineProvider.BACKGROUND
                 // white ring and arrow with a soft white glow, like the tab icons
@@ -311,10 +312,18 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
             null
         }
         homeRefresh.setOnRefreshListener {
+            homeRefreshing = true
             loadHome()
             val job = homeJob
-            if (job == null) homeRefresh.isRefreshing = false
-            else job.invokeOnCompletion { runOnUiThread { homeRefresh.isRefreshing = false } }
+            if (job == null) {
+                homeRefreshing = false
+                homeRefresh.isRefreshing = false
+            } else job.invokeOnCompletion {
+                runOnUiThread {
+                    homeRefreshing = false
+                    homeRefresh.isRefreshing = false
+                }
+            }
         }
         youList = findViewById(R.id.youList)
         searchList = findViewById(R.id.searchList)
@@ -680,7 +689,8 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
         searchBack.background = Glass.skin(this, null, lensOn)
         searchBar.background = Glass.skin(this, null, lensOn)
         suggestions.background = Glass.skin(this, dpf(24f), lensOn)
-        refreshCircle?.background = Glass.skin(this, null, lensOn)
+        // a clear glass ball with a shine on top and a light rim, so it reads on a dark page too
+        refreshCircle?.background = Glass.iconTile(this, dpf(20f))
         suggestions.outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) {
                 outline.setRoundRect(0, 0, view.width, view.height, dpf(24f))
@@ -1378,7 +1388,8 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
         }
         homeChip = if (homeTop == 1) 1 else 0
         val recent = homeTop == 2
-        homeAdapter.submit(homeHeader() + Row.Loading)
+        // pulling to refresh keeps the current videos until the new ones are there
+        if (!homeRefreshing || homeAdapter.items.none { it is Row.VideoRow }) homeAdapter.submit(homeHeader() + Row.Loading)
         homeJob = lifecycleScope.launch {
             try {
                 val videos = ArrayList<Video>()
@@ -1631,7 +1642,8 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
     /** Music / live: a YouTube kiosk (the first of [ids] that works), or a search as a fallback. */
     private fun loadKiosk(ids: List<String>, fallbackQuery: String?) {
         val tabNow = homeTop
-        homeAdapter.submit(homeHeader() + Row.Loading)
+        // pulling to refresh keeps the current videos until the new ones are there
+        if (!homeRefreshing || homeAdapter.items.none { it is Row.VideoRow }) homeAdapter.submit(homeHeader() + Row.Loading)
         homeJob = lifecycleScope.launch {
             try {
                 var videos: List<Video> = emptyList()
