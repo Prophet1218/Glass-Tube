@@ -280,7 +280,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
         content = findViewById(R.id.content)
         homeList = findViewById(R.id.homeList)
         homeRefresh = findViewById(R.id.homeRefresh)
-        homeRefresh.setColorSchemeColors(Glass.textColor(this), Color.rgb(235, 40, 52))
+        homeRefresh.setColorSchemeColors(Color.WHITE)
         // the refresh circle is a little ball of liquid glass (its lens is set in updateLens)
         refreshCircle = try {
             val f = androidx.swiperefreshlayout.widget.SwipeRefreshLayout::class.java.getDeclaredField("mCircleView")
@@ -289,6 +289,22 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
                 background = Glass.skin(this@MainActivity, null, lensOn)
                 elevation = 0f
                 outlineProvider = ViewOutlineProvider.BACKGROUND
+                // white ring and arrow with a soft white glow, like the tab icons
+                try {
+                    val pd = androidx.swiperefreshlayout.widget.SwipeRefreshLayout::class.java.getDeclaredField("mProgress")
+                    pd.isAccessible = true
+                    val prog = pd.get(homeRefresh)
+                    val ringF = prog.javaClass.getDeclaredField("mRing")
+                    ringF.isAccessible = true
+                    val ring = ringF.get(prog)
+                    for (name in listOf("mPaint", "mArrowPaint")) {
+                        val pf = ring.javaClass.getDeclaredField(name)
+                        pf.isAccessible = true
+                        (pf.get(ring) as? android.graphics.Paint)?.setShadowLayer(dpf(4f), 0f, 0f, Color.argb(220, 255, 255, 255))
+                    }
+                } catch (e: Exception) {
+                    // no glow then
+                }
             }
         } catch (e: Exception) {
             homeRefresh.setProgressBackgroundColorSchemeColor(if (Glass.isNight(this)) Color.rgb(36, 38, 46) else Color.WHITE)
@@ -741,7 +757,8 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
             slot(l, 3, if (searchBar.visibility == View.VISIBLE) searchBar else searchButton, null)
             val rc = refreshCircle
             if (!searchActive && rc != null && rc.visibility == View.VISIBLE && homeList.visibility == View.VISIBLE && rc.top + rc.height > 0) {
-                slot(l, 4, rc, null, refr = 0.8f)
+                // only a faint bend at the rim, so the spinning ring inside isn't distorted
+                slot(l, 4, rc, null, refr = 0.22f)
             } else {
                 slot(l, 4, searchBack, null, refr = 0.8f)
             }
@@ -1304,6 +1321,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
     }
 
     private fun setupScrolling() {
+        homeList.addOnItemTouchListener(homeSwipe)
         homeList.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
                 collapseOnScroll(rv, dy)
@@ -1407,6 +1425,75 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
 
     /** Pressed at all: the icons under the capsule are shown through it. */
     private fun ghostAmount(p: Float): Float = if (p > 0.01f) 1f else 0f
+
+    /** Swiping sideways on the home page moves between its top tabs. */
+    private val homeSwipe = object : RecyclerView.OnItemTouchListener {
+        private var downX = 0f
+        private var downY = 0f
+        private var active = false
+        private var claimed = false
+        private var vt: android.view.VelocityTracker? = null
+
+        override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = e.x
+                    downY = e.y
+                    claimed = false
+                    // horizontal rows (shelves) keep their own sideways scrolling
+                    val child = rv.findChildViewUnder(e.x, e.y)
+                    active = child !is RecyclerView
+                    vt?.recycle()
+                    vt = android.view.VelocityTracker.obtain()
+                    vt?.addMovement(e)
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    vt?.addMovement(e)
+                    if (!active) return false
+                    val dx = e.x - downX
+                    val dy = e.y - downY
+                    val slop = ViewConfiguration.get(this@MainActivity).scaledTouchSlop
+                    if (abs(dy) > slop * 2 && abs(dy) > abs(dx)) active = false
+                    else if (abs(dx) > slop * 2 && abs(dx) > abs(dy) * 1.8f) {
+                        val next = homeTop + if (dx < 0) 1 else -1
+                        if (next in 0..3) {
+                            claimed = true
+                            rv.parent?.requestDisallowInterceptTouchEvent(true)
+                            return true
+                        }
+                        active = false
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> active = false
+            }
+            return false
+        }
+
+        override fun onTouchEvent(rv: RecyclerView, e: MotionEvent) {
+            vt?.addMovement(e)
+            val dx = e.x - downX
+            when (e.actionMasked) {
+                MotionEvent.ACTION_MOVE -> rv.translationX = dx * 0.35f
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    vt?.computeCurrentVelocity(1000)
+                    val v = vt?.xVelocity ?: 0f
+                    val next = homeTop + if (dx < 0) 1 else -1
+                    val go = claimed && e.actionMasked == MotionEvent.ACTION_UP && next in 0..3 &&
+                        (abs(dx) > rv.width * 0.22f || abs(v) > 900f)
+                    if (go) {
+                        topTabs.select(next, true)
+                        switchHomeTop(next)
+                    } else {
+                        rv.animate().translationX(0f).setDuration(220).setInterpolator(DecelerateInterpolator(1.6f)).start()
+                    }
+                    claimed = false
+                    active = false
+                }
+            }
+        }
+
+        override fun onRequestDisallowInterceptTouchEvent(disallowIntercept: Boolean) = Unit
+    }
 
     private fun setupGhosts() {
         ghosts = GhostLayer(this)
