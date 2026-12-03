@@ -287,7 +287,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
             val f = androidx.swiperefreshlayout.widget.SwipeRefreshLayout::class.java.getDeclaredField("mCircleView")
             f.isAccessible = true
             (f.get(homeRefresh) as? View)?.apply {
-                background = Glass.iconTile(this@MainActivity, dpf(20f))
+                background = Glass.skin(this@MainActivity, null, lensOn)
                 elevation = 0f
                 outlineProvider = ViewOutlineProvider.BACKGROUND
                 // white ring and arrow with a soft white glow, like the tab icons
@@ -689,8 +689,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
         searchBack.background = Glass.skin(this, null, lensOn)
         searchBar.background = Glass.skin(this, null, lensOn)
         suggestions.background = Glass.skin(this, dpf(24f), lensOn)
-        // a clear glass ball with a shine on top and a light rim, so it reads on a dark page too
-        refreshCircle?.background = Glass.iconTile(this, dpf(20f))
+        refreshCircle?.background = Glass.skin(this, null, lensOn)
         suggestions.outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) {
                 outline.setRoundRect(0, 0, view.width, view.height, dpf(24f))
@@ -766,7 +765,8 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
             slot(l, 2, tabBar, null)
             slot(l, 3, if (searchBar.visibility == View.VISIBLE) searchBar else searchButton, null)
             val rc = refreshCircle
-            if (!searchActive && rc != null && rc.visibility == View.VISIBLE && homeList.visibility == View.VISIBLE && rc.top + rc.height > 0) {
+            if (!searchActive && rc != null && rc.visibility == View.VISIBLE && homeList.visibility == View.VISIBLE &&
+                rc.scaleX > 0.15f && rc.alpha > 0.05f && (homeRefresh.isRefreshing || rc.top > statusTop + homeHeaderView.height - dp(30))) {
                 // only a faint bend at the rim, so the spinning ring inside isn't distorted
                 slot(l, 4, rc, null, refr = 0.22f)
             } else {
@@ -1313,7 +1313,8 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
         val headerH = if (::homeHeaderView.isInitialized && homeHeaderView.height > 0) homeHeaderView.height else dp(TOP_TABS_SPACE)
         homeList.setPadding(0, statusTop + headerH, 0, listBottom)
         // the refresh circle comes down from under the header
-        if (::homeRefresh.isInitialized) homeRefresh.setProgressViewOffset(false, statusTop + headerH - dp(40), statusTop + headerH + dp(24))
+        // scaled from nothing: at rest the ball is invisible (it waits under the header)
+        if (::homeRefresh.isInitialized) homeRefresh.setProgressViewOffset(true, statusTop + headerH - dp(44), statusTop + headerH + dp(24))
         if (::homeHeaderView.isInitialized) {
             val lp = homeHeaderView.layoutParams as FrameLayout.LayoutParams
             if (lp.topMargin != statusTop) {
