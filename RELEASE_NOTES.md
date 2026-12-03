@@ -1,3 +1,4 @@
-## Lucent 1.10.1
+## Lucent 1.11.0
 
-- Search: the matching channel (with its latest videos) now appears together with the results instead of popping in a moment later; it is looked up at the same time as the videos
+- Pull down at the top of the home page to refresh it
+- New "Recent" tab at the top of the home page: recently uploaded videos (YouTube's "Recently uploaded" home filter when signed in, otherwise the newest videos of your subscriptions)

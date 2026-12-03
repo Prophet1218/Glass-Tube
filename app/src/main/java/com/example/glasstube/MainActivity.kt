@@ -245,11 +245,12 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
     private var homeTitle: GlassTitleView? = null
     private var headerShift = 0f
     private var headerSnap: ValueAnimator? = null
-    /** Home page tab at the top: 0 home, 1 subscriptions, 2 live. */
+    /** Home page tab at the top: 0 home, 1 subscriptions, 2 recently uploaded, 3 live. */
     private var homeTop = 0
-    private val homeRowsCache = arrayOfNulls<List<Row>>(3)
-    private val homeScrollCache = arrayOfNulls<android.os.Parcelable>(3)
-    private val homeContCache = arrayOfNulls<String>(3)
+    private val homeRowsCache = arrayOfNulls<List<Row>>(4)
+    private val homeScrollCache = arrayOfNulls<android.os.Parcelable>(4)
+    private val homeContCache = arrayOfNulls<String>(4)
+    private lateinit var homeRefresh: androidx.swiperefreshlayout.widget.SwipeRefreshLayout
     private var kioskEx: org.schabi.newpipe.extractor.kiosk.KioskExtractor<*>? = null
     private var kioskNext: Page? = null
     private var homeContinuation: String? = null
@@ -277,6 +278,17 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
         root = findViewById(R.id.root)
         content = findViewById(R.id.content)
         homeList = findViewById(R.id.homeList)
+        homeRefresh = findViewById(R.id.homeRefresh)
+        homeRefresh.setColorSchemeColors(Color.rgb(235, 40, 52), Glass.textColor(this))
+        homeRefresh.setProgressBackgroundColorSchemeColor(
+            if (Glass.isNight(this)) Color.rgb(36, 38, 46) else Color.WHITE
+        )
+        homeRefresh.setOnRefreshListener {
+            loadHome()
+            val job = homeJob
+            if (job == null) homeRefresh.isRefreshing = false
+            else job.invokeOnCompletion { runOnUiThread { homeRefresh.isRefreshing = false } }
+        }
         youList = findViewById(R.id.youList)
         searchList = findViewById(R.id.searchList)
         shortsList = findViewById(R.id.shortsList)
@@ -1192,6 +1204,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
         val pageOn = pages.isNotEmpty()
         homeList.visibility = if (!pageOn && !searchActive && tab == Tab.HOME) View.VISIBLE else View.GONE
         if (::homeHeaderView.isInitialized) homeHeaderView.visibility = homeList.visibility
+        if (::homeRefresh.isInitialized) homeRefresh.isEnabled = homeList.visibility == View.VISIBLE
         youList.visibility = if (!pageOn && !searchActive && tab == Tab.YOU) View.VISIBLE else View.GONE
         shortsList.visibility = if (!searchActive && tab == Tab.SHORTS) View.VISIBLE else View.GONE
         searchList.visibility = if (!pageOn && searchActive) View.VISIBLE else View.GONE
@@ -1255,6 +1268,8 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
         // the home list starts under the floating tabs
         val headerH = if (::homeHeaderView.isInitialized && homeHeaderView.height > 0) homeHeaderView.height else dp(TOP_TABS_SPACE)
         homeList.setPadding(0, statusTop + headerH, 0, listBottom)
+        // the refresh circle comes down from under the header
+        if (::homeRefresh.isInitialized) homeRefresh.setProgressViewOffset(false, statusTop + headerH - dp(40), statusTop + headerH + dp(24))
         if (::homeHeaderView.isInitialized) {
             val lp = homeHeaderView.layoutParams as FrameLayout.LayoutParams
             if (lp.topMargin != statusTop) {
@@ -1322,11 +1337,12 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
         kioskEx = null
         kioskNext = null
         homeRowsCache[homeTop] = null
-        if (homeTop == 2) {
+        if (homeTop == 3) {
             loadKiosk(listOf("live"), "live")
             return
         }
         homeChip = if (homeTop == 1) 1 else 0
+        val recent = homeTop == 2
         homeAdapter.submit(homeHeader() + Row.Loading)
         homeJob = lifecycleScope.launch {
             try {
@@ -1335,7 +1351,11 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
                 if (signedOk) {
                     val id = if (homeChip == 1) Innertube.SUBSCRIPTIONS else Innertube.HOME
                     try {
-                        val page = withContext(Dispatchers.IO) { Innertube.browse(this@MainActivity, id) }
+                        val page = withContext(Dispatchers.IO) {
+                            if (recent) Innertube.homeChip(this@MainActivity, listOf("Recently uploaded", "Nemrég feltöltött", "Nemrég feltöltve", "New to you"))
+                                ?: Innertube.browse(this@MainActivity, Innertube.SUBSCRIPTIONS)
+                            else Innertube.browse(this@MainActivity, id)
+                        }
                         videos.addAll(page.videos)
                         shorts.offer(page.shorts)
                         homeContinuation = page.continuation
@@ -1345,7 +1365,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
                         // fall back to the local feed below
                     }
                 }
-                if (homeChip == 1 && videos.isEmpty()) videos.addAll(localSubscriptionFeed())
+                if ((homeChip == 1 || recent) && videos.isEmpty()) videos.addAll(localSubscriptionFeed())
                 if (homeChip == 0 && videos.isEmpty()) videos.addAll(localRecommendations())
                 val rows = ArrayList<Row>(homeHeader())
                 if (videos.isEmpty()) {
@@ -1393,7 +1413,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
     }
 
     private fun setupTopTabs() {
-        val labels = listOf(R.string.top_home, R.string.top_subs, R.string.top_live).map { getString(it) }
+        val labels = listOf(R.string.top_home, R.string.top_subs, R.string.top_recent, R.string.top_live).map { getString(it) }
         topTabs = TopTabs(this, labels, lensOn)
         topTabs.onFrame = {
             if (::ghosts.isInitialized) ghosts.invalidate()
@@ -1427,7 +1447,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
         titleRow.addView(homeTitle)
         applyTitleFont()
         homeHeaderView.addView(titleRow)
-        homeHeaderView.addView(topTabs, LinearLayout.LayoutParams(dp(258), dp(38)).apply {
+        homeHeaderView.addView(topTabs, LinearLayout.LayoutParams(dp(330), dp(38)).apply {
             marginStart = dp(16)
             bottomMargin = dp(10)
         })
@@ -1485,7 +1505,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
             .setInterpolator(DecelerateInterpolator())
             .withEndAction {
                 val cached = homeRowsCache[i]
-                if (cached != null && i != 2) {
+                if (cached != null && i != 3) {
                     homeContinuation = homeContCache[i]
                     homeAdapter.submit(cached)
                     homeScrollCache[i]?.let { homeList.layoutManager?.onRestoreInstanceState(it) }
@@ -1640,7 +1660,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
     }
 
     private fun loadMoreHome() {
-        if (homeTop == 2) {
+        if (homeTop == 3) {
             loadMoreKiosk()
             return
         }

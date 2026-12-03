@@ -70,6 +70,37 @@ object Innertube {
         return parse(post(ctx, "browse", body))
     }
 
+    /**
+     * The home page filtered by one of its chips (e.g. "Recently uploaded"): finds the chip on the
+     * home page and loads what it shows. Null if there is no such chip.
+     */
+    fun homeChip(ctx: Context, names: List<String>): FeedPage? {
+        val home = post(ctx, "browse", JSONObject().put("browseId", HOME))
+        var token: String? = null
+        fun scan(node: Any?) {
+            if (token != null) return
+            when (node) {
+                is JSONObject -> {
+                    val chip = node.optJSONObject("chipCloudChipRenderer")
+                    if (chip != null) {
+                        val t = text(chip.optJSONObject("text")).orEmpty()
+                        if (names.any { t.contains(it, ignoreCase = true) }) {
+                            token = (find(chip.opt("navigationEndpoint"), "continuationCommand") as? JSONObject)
+                                ?.optString("token")?.takeIf { it.isNotEmpty() }
+                        }
+                        return
+                    }
+                    val keys = node.keys()
+                    while (keys.hasNext()) scan(node.opt(keys.next()))
+                }
+                is JSONArray -> for (i in 0 until node.length()) scan(node.opt(i))
+            }
+        }
+        scan(home)
+        val tk = token ?: return null
+        return browse(ctx, null, tk)
+    }
+
     /** The signed-in user's rating of [videoId]: "LIKE", "DISLIKE" or "INDIFFERENT" (null if unknown). */
     fun likeStatus(ctx: Context, videoId: String): String? {
         val r = post(ctx, "next", JSONObject().put("videoId", videoId))
