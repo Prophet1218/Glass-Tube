@@ -166,6 +166,9 @@
     <string name="icon_style_frost">Matt üveg</string>
     <string name="icon_style_liquid">Folyékony üveg</string>
     <string name="icon_style_mono">Szürke alap</string>
+    <string name="icon_style_small">Üveg, kisebb</string>
+    <string name="icon_style_disc">Üvegkorong</string>
+    <string name="icon_style_capsule">Üveg kapszula</string>
     <string name="icon_color_blue">kék</string>
     <string name="icon_color_purple">lila</string>
     <string name="icon_color_green">zöld</string>

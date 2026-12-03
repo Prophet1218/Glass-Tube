@@ -1,4 +1,3 @@
-## Lucent 1.14.0
+## Lucent 1.15.0
 
-- The edge of the glass surfaces (bottom bar, search button, mini player, top tabs, back buttons) is no longer a flat white line: the light now takes on the colour of the content behind it, like Kyant's glass
-- Back to the usual Lucent glass otherwise (the Kyant test build is replaced)
+- Three new icon designs in Settings > App icon, in every colour: a smaller version of the glass icon, a plain glass disc, and a glass capsule

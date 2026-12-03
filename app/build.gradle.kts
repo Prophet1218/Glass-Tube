@@ -11,8 +11,8 @@ android {
         applicationId = "com.example.glasstube"
         minSdk = 26
         targetSdk = 35
-        versionCode = 53
-        versionName = "1.14.0"
+        versionCode = 54
+        versionName = "1.15.0"
     }
 
     // Fixed signing key kept in the repo, so APKs built on GitHub and in Android Studio

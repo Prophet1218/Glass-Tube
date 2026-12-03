@@ -27,7 +27,9 @@ object AppIcons {
 
     val styles = listOf(
         "flat" to R.string.icon_style_flat, "frost" to R.string.icon_style_frost,
-        "liquid" to R.string.icon_style_liquid, "mono" to R.string.icon_style_mono
+        "liquid" to R.string.icon_style_liquid, "mono" to R.string.icon_style_mono,
+        "small" to R.string.icon_style_small, "disc" to R.string.icon_style_disc,
+        "capsule" to R.string.icon_style_capsule
     )
     val colors = listOf(
         "red" to R.string.icon_color_red, "blue" to R.string.icon_color_blue, "purple" to R.string.icon_color_purple,

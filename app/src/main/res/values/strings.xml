@@ -167,6 +167,9 @@
     <string name="icon_style_frost">Frosted glass</string>
     <string name="icon_style_liquid">Liquid glass</string>
     <string name="icon_style_mono">Grey base</string>
+    <string name="icon_style_small">Glass, smaller</string>
+    <string name="icon_style_disc">Glass disc</string>
+    <string name="icon_style_capsule">Glass capsule</string>
     <string name="icon_color_blue">blue</string>
     <string name="icon_color_purple">purple</string>
     <string name="icon_color_green">green</string>
