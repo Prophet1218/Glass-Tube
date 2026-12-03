@@ -663,7 +663,8 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
             lens = LensEffect(content).apply {
                 // same defaults as Glass Browser's "liquid" glass
                 setParams(dpf(30f), dpf(30f), 0.06f)
-                setRim(0, 1f)
+                // edge light that picks up the colour of the content behind it
+                setRim(Color.argb(150, 255, 255, 255), dpf(2.2f))
                 setConvex(0f, 0f)
             }
             true

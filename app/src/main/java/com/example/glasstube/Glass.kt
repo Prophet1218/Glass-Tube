@@ -63,6 +63,11 @@ object Glass {
         if (lens) {
             skin.setTint(0.45f, null)
             skin.setFrost(if (night) Color.argb(110, 22, 24, 30) else Color.argb(150, 250, 250, 252))
+            // the rim is light drawn by the lens underneath (it takes the content's colour);
+            // the skin leaves that thin edge uncovered
+            skin.setEdgeInset(2.2f * ctx.resources.displayMetrics.density)
+            skin.setContentColor(textColor(ctx))
+            return skin
         } else {
             skin.setTint(1f, if (night) Color.argb(235, 27, 30, 38) else Color.argb(235, 248, 249, 251))
             skin.setFrost(Color.TRANSPARENT)

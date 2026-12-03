@@ -1,4 +1,4 @@
-## Lucent 1.12.2
+## Lucent 1.14.0
 
-- The refresh ball no longer stays on screen when you pull a little and let go: it grows out of nothing as you pull and shrinks away again
-- The ball is liquid glass again, with the white glowing ring
+- The edge of the glass surfaces (bottom bar, search button, mini player, top tabs, back buttons) is no longer a flat white line: the light now takes on the colour of the content behind it, like Kyant's glass
+- Back to the usual Lucent glass otherwise (the Kyant test build is replaced)

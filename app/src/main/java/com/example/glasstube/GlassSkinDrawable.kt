@@ -57,6 +57,14 @@ class GlassSkinDrawable(density: Float) : Drawable() {
     private var plate: Int? = null
     private var overlayColor = 0
     private var layerAlpha = 255
+    private var edgeInset = 0f
+
+    /** Leaves a thin edge uncovered, where the lens underneath draws its coloured edge light. */
+    fun setEdgeInset(px: Float) {
+        if (edgeInset == px) return
+        edgeInset = px
+        invalidateSelf()
+    }
 
     /** A körív (perem) be- vagy kikapcsolása. */
     fun setRim(on: Boolean) {
@@ -194,10 +202,15 @@ class GlassSkinDrawable(density: Float) : Drawable() {
         }
 
         rect.set(b)
-        canvas.drawRoundRect(rect, r, r, fill)
-        if (Color.alpha(frost.color) > 0) canvas.drawRoundRect(rect, r, r, frost)
-        if (Color.alpha(overlayColor) > 0) canvas.drawRoundRect(rect, r, r, overlay)
-        if (shade.alpha > 0) canvas.drawRoundRect(rect, r, r, shade)
+        // the edge light band stays clear, the frost fades in just inside it
+        val ei = edgeInset
+        if (ei > 0f) rect.inset(ei * 0.55f, ei * 0.55f)
+        val fr = (r - ei * 0.55f).coerceAtLeast(0f)
+        canvas.drawRoundRect(rect, fr, fr, fill)
+        if (Color.alpha(frost.color) > 0) canvas.drawRoundRect(rect, fr, fr, frost)
+        if (Color.alpha(overlayColor) > 0) canvas.drawRoundRect(rect, fr, fr, overlay)
+        if (shade.alpha > 0) canvas.drawRoundRect(rect, fr, fr, shade)
+        rect.set(b)
         if (convexAmt > 0f && convexBody.shader != null) {
             canvas.drawRoundRect(rect, r, r, convexBody)
             // a fényperem kicsit beljebb, mint a körív: az üveg vastagságát érzékelteti

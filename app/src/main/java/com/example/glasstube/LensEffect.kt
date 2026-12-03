@@ -413,10 +413,17 @@ vec4 glass(vec2 c, vec4 rect, float radius, float d, float blur, float strength,
         col.b = blurAt(c - off * (1.0 - disp), blur).b;
     }
     if (rimColor.a > 0.0) {
-        col.rgb = col.rgb + (vec3(1.0) - col.rgb) * (0.07 * rimColor.a);
+        // edge light (like Kyant's highlight): light is ADDED to the picture under the rim, so the
+        // rim takes on the colour of what is behind it instead of being a flat white line.
+        // Light comes from 45 degrees; the lit and the opposite side shine, the others less.
         float e = clamp(1.0 + d / max(rimWidth, 0.5), 0.0, 1.0);
-        float a = e * e * rimColor.a;
-        col.rgb = col.rgb * (1.0 - a) + rimColor.rgb * a;
+        e = e * e;
+        float f = abs(dot(n, vec2(-0.7071, -0.7071)));
+        float a = e * (0.35 + 0.65 * f) * rimColor.a;
+        // a little more colour right at the rim, then the light on top
+        float lum = dot(col.rgb, vec3(0.213, 0.715, 0.072));
+        col.rgb = mix(vec3(lum), col.rgb, 1.0 + 0.6 * e * rimColor.a);
+        col.rgb = clamp(col.rgb + rimColor.rgb * a, 0.0, 1.0);
     }
     if (cv > 0.0) {
         // fény balról fölülről: a bal felső belső peremen csillanás, a jobb alsón enyhe árnyék
