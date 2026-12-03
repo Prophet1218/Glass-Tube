@@ -27,7 +27,11 @@ import kotlin.math.sqrt
  * moves and springs onto the chosen tab. The activity puts the lens under [barRect] and
  * [capRect] (see [pressAmount]).
  */
-class TopTabs(context: Context, labels: List<String>, private val lensOn: Boolean) : FrameLayout(context) {
+class TopTabs(
+    context: Context, labels: List<String>, private val lensOn: Boolean,
+    /** false where no ghost layer draws the labels under the pressed capsule (e.g. settings) */
+    private val ghosts: Boolean = true
+) : FrameLayout(context) {
 
     var onSelect: (Int) -> Unit = {}
     var onReselect: (Int) -> Unit = {}
@@ -221,7 +225,7 @@ class TopTabs(context: Context, labels: List<String>, private val lensOn: Boolea
             t.translationX = 0f
             // under the pressed glass the label is shown by its copy inside the refracted picture;
             // the real one is cut away exactly where the capsule covers it
-            val g = if (p > 0.01f) 1f else 0f
+            val g = if (ghosts && p > 0.01f) 1f else 0f
             ghost[i] = g
             t.alpha = 1f
             GhostLayer.cutUnder(t, capWin, g > 0f)

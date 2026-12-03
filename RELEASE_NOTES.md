@@ -1,3 +1,3 @@
-## Lucent 1.15.0
+## Lucent 1.16.0
 
-- Three new icon designs in Settings > App icon, in every colour: a smaller version of the glass icon, a plain glass disc, and a glass capsule
+- App icon picker: a capsule switcher at the top chooses the icon shape (Original, Smaller, Disc, Capsule); every shape has all four styles (Plain, Frosted glass, Liquid glass, Grey base) in every colour

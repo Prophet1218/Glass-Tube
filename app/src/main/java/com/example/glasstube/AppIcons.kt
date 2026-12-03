@@ -27,10 +27,29 @@ object AppIcons {
 
     val styles = listOf(
         "flat" to R.string.icon_style_flat, "frost" to R.string.icon_style_frost,
-        "liquid" to R.string.icon_style_liquid, "mono" to R.string.icon_style_mono,
-        "small" to R.string.icon_style_small, "disc" to R.string.icon_style_disc,
-        "capsule" to R.string.icon_style_capsule
+        "liquid" to R.string.icon_style_liquid, "mono" to R.string.icon_style_mono
     )
+
+    /** Shapes; each has all four styles. "" is the original design. */
+    val shapes = listOf(
+        "" to R.string.icon_shape_original, "small" to R.string.icon_shape_small,
+        "disc" to R.string.icon_shape_disc, "capsule" to R.string.icon_shape_capsule
+    )
+
+    /** key = "<shape><style>_<color>", e.g. "frost_blue" or "capsulefrost_blue". */
+    fun key(shape: String, style: String, color: String) = "$shape${style}_$color"
+
+    private fun parts(key: String): Triple<String, String, String> {
+        val (sStyle, color) = key.split('_').let { (it.getOrNull(0) ?: "") to (it.getOrNull(1) ?: "") }
+        val shape = shapes.map { it.first }.filter { it.isNotEmpty() }.firstOrNull { sStyle.startsWith(it) } ?: ""
+        return Triple(shape, sStyle.removePrefix(shape), color)
+    }
+
+    fun shapeOf(key: String): String = parts(key).first
+
+    private val allKeys: List<String> by lazy {
+        shapes.flatMap { (sh, _) -> styles.flatMap { (st, _) -> colors.map { (c, _) -> key(sh, st, c) } } }
+    }
     val colors = listOf(
         "red" to R.string.icon_color_red, "blue" to R.string.icon_color_blue, "purple" to R.string.icon_color_purple,
         "green" to R.string.icon_color_green, "orange" to R.string.icon_color_orange,
@@ -39,16 +58,27 @@ object AppIcons {
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
-    fun current(ctx: Context): String = prefs(ctx).getString("app_icon", DEFAULT) ?: DEFAULT
+    fun current(ctx: Context): String {
+        val k = prefs(ctx).getString("app_icon", DEFAULT) ?: DEFAULT
+        // 1.15.0 had "small_blue" etc. (frosted glass only)
+        val st = k.substringBefore('_')
+        return if (st == "small" || st == "disc" || st == "capsule") "${st}frost_" + k.substringAfter('_') else k
+    }
 
-    private fun aliasName(ctx: Context, key: String): String =
-        ctx.packageName + ".Icon" + key.split('_').joinToString("") { p -> p.replaceFirstChar { it.uppercase() } }
+    private fun aliasName(ctx: Context, key: String): String {
+        val (shape, style, color) = parts(key)
+        // the frosted versions of the new shapes keep their 1.15.0 names
+        val stylePart = if (shape.isNotEmpty() && style == "frost") shape else shape + style
+        return ctx.packageName + ".Icon" + stylePart.replaceFirstChar { it.uppercase() } + color.replaceFirstChar { it.uppercase() }
+    }
 
     fun label(ctx: Context, key: String): String {
-        val parts = key.split('_')
-        val style = styles.firstOrNull { it.first == parts.getOrNull(0) }?.second ?: return key
-        val color = colors.firstOrNull { it.first == parts.getOrNull(1) }?.second ?: return key
-        return ctx.getString(style) + ", " + ctx.getString(color)
+        val (shape, s, c) = parts(key)
+        val style = styles.firstOrNull { it.first == s }?.second ?: return key
+        val color = colors.firstOrNull { it.first == c }?.second ?: return key
+        val shapeName = shapes.firstOrNull { it.first == shape }?.second ?: return key
+        val prefix = if (shape.isEmpty()) "" else ctx.getString(shapeName) + ", "
+        return prefix + ctx.getString(style) + ", " + ctx.getString(color)
     }
 
     fun artRes(ctx: Context, key: String): Int =
@@ -61,8 +91,7 @@ object AppIcons {
             ComponentName(ctx.packageName, aliasName(ctx, key)),
             PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP
         )
-        for ((s, _) in styles) for ((c, _) in colors) {
-            val other = "${s}_$c"
+        for (other in allKeys) {
             if (other == key) continue
             pm.setComponentEnabledSetting(
                 ComponentName(ctx.packageName, aliasName(ctx, other)),
@@ -83,6 +112,9 @@ object AppIcons {
         column.orientation = LinearLayout.VERTICAL
         column.setPadding((18 * d).toInt(), 0, (18 * d).toInt(), (10 * d).toInt())
         val rings = HashMap<String, View>()
+        val rowsBox = LinearLayout(ctx)
+        rowsBox.orientation = LinearLayout.VERTICAL
+        var shownShape = shapeOf(current(ctx))
 
         fun select(key: String) {
             for ((k, ring) in rings) {
@@ -92,18 +124,29 @@ object AppIcons {
             }
         }
 
+        // shape switcher: the same capsule tabs as at the top of the home page
+        val tabs = TopTabs(ctx, shapes.map { ctx.getString(it.second) }, false, ghosts = false)
+        column.addView(tabs, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (38 * d).toInt()).apply {
+            topMargin = (8 * d).toInt()
+            bottomMargin = (2 * d).toInt()
+        })
+        column.addView(rowsBox)
+
+        fun fillRows() {
+        rowsBox.removeAllViews()
+        rings.clear()
         for ((style, styleName) in styles) {
             val label = TextView(ctx)
             label.text = ctx.getString(styleName)
             label.textSize = 13f
             label.setTextColor(ColorUtils.setAlphaComponent(text, 170))
             label.setPadding((4 * d).toInt(), (10 * d).toInt(), 0, (6 * d).toInt())
-            column.addView(label)
+            rowsBox.addView(label)
 
             val row = LinearLayout(ctx)
             row.orientation = LinearLayout.HORIZONTAL
             for ((color, _) in colors) {
-                val key = "${style}_$color"
+                val key = key(shownShape, style, color)
                 val cell = FrameLayout(ctx)
                 val pad = (4 * d).toInt()
                 cell.setPadding(pad, pad, pad, pad)
@@ -152,7 +195,21 @@ object AppIcons {
                 }
                 row.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             }
-            column.addView(row)
+            rowsBox.addView(row)
+        }
+        }
+
+        fillRows()
+        tabs.select(shapes.indexOfFirst { it.first == shownShape }.coerceAtLeast(0), false)
+        tabs.onSelect = { i ->
+            val sh = shapes[i].first
+            if (sh != shownShape) {
+                shownShape = sh
+                rowsBox.animate().alpha(0f).setDuration(110).withEndAction {
+                    fillRows()
+                    rowsBox.animate().alpha(1f).setDuration(180).start()
+                }.start()
+            }
         }
         return column
     }
