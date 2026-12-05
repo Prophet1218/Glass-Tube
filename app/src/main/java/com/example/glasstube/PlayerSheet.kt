@@ -545,6 +545,10 @@ class PlayerSheet(
             l.clear()
             return
         }
+        if (!(moreOn && !menuOn)) {
+            l.setParams(dpf(22f), dpf(24f), 0.15f)
+            l.setRim(0, 1f)
+        }
         if (moreOn && !menuOn) {
             // "more videos": the panel is liquid glass over the video
             val pv = playerView ?: return
@@ -552,8 +556,11 @@ class PlayerSheet(
             val vx = videoBox.left + videoBox.translationX + offA[0]
             val vy = videoBox.top + videoBox.translationY + offA[1]
             val top = morePanel.top + morePanel.translationY - vy
+            // liquid, not frosted: little blur, strong bend at the edge, coloured edge light
+            l.setParams(dpf(34f), dpf(46f), 0.15f)
+            l.setRim(Color.argb(150, 255, 255, 255), dpf(2.2f))
             l.setSlot(0, morePanel.left - vx, top, morePanel.right - vx, top + morePanel.height + dpf(40f),
-                dpf(24f), dpf(10f), 1f)
+                dpf(24f), dpf(2.5f), 1f)
             for (i in 1 until LensEffect.SLOTS) l.clearSlot(i)
         } else if (menuOn) {
             lensRect(menuScroll)
@@ -2248,12 +2255,12 @@ class PlayerSheet(
         morePanel.background = LayerDrawable(arrayOf(
             GradientDrawable().apply {
                 cornerRadius = dpf(24f)
-                setColor(if (Glass.lensSupported()) Color.argb(120, 12, 14, 18) else Color.argb(200, 12, 14, 18))
+                setColor(if (Glass.lensSupported()) Color.argb(60, 12, 14, 18) else Color.argb(200, 12, 14, 18))
             },
             GlassSkinDrawable(density).apply {
                 cornerRadius = dpf(24f)
-                setTint(0.6f, null)
-                setRim(true)
+                setTint(0.3f, null)
+                setRim(!Glass.lensSupported())
                 setContentColor(Color.WHITE)
             }
         ))
@@ -2265,6 +2272,7 @@ class PlayerSheet(
         title.setText(R.string.more_videos)
         title.setTextColor(Color.WHITE)
         title.textSize = 17f
+        title.setShadowLayer(dpf(6f), 0f, 0f, Color.argb(160, 0, 0, 0))
         title.setTypeface(title.typeface, Typeface.BOLD)
         header.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val close = ImageView(activity)
