@@ -424,6 +424,14 @@ vec4 glass(vec2 c, vec4 rect, float radius, float d, float blur, float strength,
         float lum = dot(col.rgb, vec3(0.213, 0.715, 0.072));
         col.rgb = mix(vec3(lum), col.rgb, 1.0 + 0.6 * e * rimColor.a);
         col.rgb = clamp(col.rgb + rimColor.rgb * a, 0.0, 1.0);
+        // depth (thick glass, not a flat sheet): a soft reflection across the top and a gentle
+        // shade inside the rim on the side away from the light
+        float ny = clamp((p.y + hs.y) / max(2.0 * hs.y, 1.0), 0.0, 1.0);
+        float topR = (1.0 - smoothstep(-0.05, 0.6, ny)) * 0.07 * rimColor.a;
+        col.rgb = clamp(col.rgb + vec3(topR), 0.0, 1.0);
+        float band = clamp(1.0 + d / max(bev * 0.55, 1.0), 0.0, 1.0);
+        float away2 = max(-dot(n, vec2(-0.7071, -0.7071)), 0.0);
+        col.rgb *= 1.0 - band * band * away2 * 0.10 * rimColor.a;
     }
     if (cv > 0.0) {
         // fény balról fölülről: a bal felső belső peremen csillanás, a jobb alsón enyhe árnyék

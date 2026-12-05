@@ -142,8 +142,9 @@ class GlassSegmented @JvmOverloads constructor(
         val inset = 3 * d
         // thumb: grows a little and turns into clear glass while pressed
         val grow = 3 * d * press
-        val l = inset + sw * pos - grow
-        rect.set(l, inset - grow, l + sw + grow * 2, h - inset + grow)
+        val growX = 6 * d * press
+        val l = inset + sw * pos - growX
+        rect.set(l, inset - grow, l + sw + growX * 2, h - inset + grow)
         val r = rect.height() / 2f
         thumbPaint.color = if (night) {
             ColorUtils.blendARGB(Color.argb(70, 255, 255, 255), Color.argb(30, 255, 255, 255), press)
@@ -156,8 +157,29 @@ class GlassSegmented @JvmOverloads constructor(
         rimPaint.color = Color.argb((70 + 150 * press).toInt(), 255, 255, 255)
         canvas.drawRoundRect(rect, r, r, rimPaint)
 
-        val fm = textPaint.fontMetrics
-        val ty = h / 2f - (fm.ascent + fm.descent) / 2f
+        // the labels: outside the thumb as they are, and while it is held the thumb is a lens
+        // that magnifies the labels under it (like a drop of water)
+        if (press > 0.01f) {
+            thumbPath.reset()
+            thumbPath.addRoundRect(rect, r, r, android.graphics.Path.Direction.CW)
+            canvas.save()
+            canvas.clipOutPath(thumbPath)
+            drawLabels(canvas, sw, inset, h)
+            canvas.restore()
+            canvas.save()
+            canvas.clipPath(thumbPath)
+            val m = 1f + 0.22f * press
+            canvas.scale(m, m, rect.centerX(), rect.centerY())
+            drawLabels(canvas, sw, inset, h)
+            canvas.restore()
+        } else {
+            drawLabels(canvas, sw, inset, h)
+        }
+    }
+
+    private val thumbPath = android.graphics.Path()
+
+    private fun drawLabels(canvas: Canvas, sw: Float, inset: Float, h: Float) {
         options.forEachIndexed { i, label ->
             val near = (1f - kotlin.math.abs(pos - i)).coerceIn(0f, 1f)
             textPaint.typeface = if (near > 0.5f) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
