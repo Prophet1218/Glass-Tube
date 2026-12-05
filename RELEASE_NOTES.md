@@ -1,5 +1,3 @@
-## Lucent 1.19.0
+## Lucent 1.19.1
 
-- Player settings: the gear button's glass grows into the menu like a drop (stretches down, then spreads into the card) and the content clears up from a blur; closing shrinks it back into the button
-- Glass looks thicker: a soft reflection across the top and a gentle inner shade on the side away from the light
-- Settings selectors: while held, the glass thumb swells and magnifies the labels under it like a lens
+- Back to the 1.18.1 look and behaviour (the 1.19.0 menu animation, glass lighting and selector lens are removed); installs over 1.19.0

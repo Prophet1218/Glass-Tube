@@ -16,8 +16,6 @@ import android.graphics.Outline
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.Drawable
-import android.graphics.Canvas
 import android.graphics.drawable.LayerDrawable
 import android.net.Uri
 import android.os.Build
@@ -540,7 +538,7 @@ class PlayerSheet(
     private fun updateLens() {
         val l = lens ?: return
         if (playerView == null) return
-        val menuOn = menuScrim.visibility == View.VISIBLE && menuReveal > 0.02f
+        val menuOn = menuScrim.visibility == View.VISIBLE && menuScroll.alpha > 0.02f
         val buttonsOn = progress >= 0.999f && controls.visibility == View.VISIBLE && controls.alpha > 0.02f
         val moreOn = morePanel.visibility == View.VISIBLE && moreP > 0.001f
         if (!menuOn && !buttonsOn && !moreOn) {
@@ -565,13 +563,8 @@ class PlayerSheet(
                 dpf(24f), dpf(2.5f), 1f)
             for (i in 1 until LensEffect.SLOTS) l.clearSlot(i)
         } else if (menuOn) {
-            // the glass follows the shape growing out of the gear button
             lensRect(menuScroll)
-            menuRevealRect(revealTmp)
-            val ml = tmp.left + revealTmp.left
-            val mt = tmp.top + revealTmp.top
-            l.setSlot(0, ml, mt, ml + revealTmp.width(), mt + revealTmp.height(),
-                minOf(dpf(22f), revealTmp.width() / 2f, revealTmp.height() / 2f), dpf(6f), menuReveal.coerceIn(0f, 1f))
+            l.setSlot(0, tmp.left, tmp.top, tmp.right, tmp.bottom, dpf(22f), dpf(6f), menuScroll.alpha)
             for (i in 1 until LensEffect.SLOTS) l.clearSlot(i)
         } else {
             buttons.forEachIndexed { i, b ->
@@ -1392,104 +1385,13 @@ class PlayerSheet(
         skin.setTint(if (lensOn) 0.4f else 0.5f, null)
         skin.setRim(true)
         skin.setContentColor(Color.WHITE)
-        val card = LayerDrawable(arrayOf(fill, skin))
-        // drawn at the growing shape, not the whole view
-        menuScroll.background = object : Drawable() {
-            override fun draw(canvas: Canvas) {
-                menuRevealRect(revealTmp)
-                card.setBounds(revealTmp.left.toInt(), revealTmp.top.toInt(), revealTmp.right.toInt(), revealTmp.bottom.toInt())
-                val r = minOf(dpf(22f), revealTmp.width() / 2f, revealTmp.height() / 2f)
-                fill.cornerRadius = r
-                skin.cornerRadius = r
-                card.draw(canvas)
-            }
-            override fun setAlpha(alpha: Int) {}
-            override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
-            @Deprecated("Deprecated in Java")
-            override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
-        }
+        menuScroll.background = LayerDrawable(arrayOf(fill, skin))
         menuScroll.outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(v: View, outline: Outline) {
-                menuRevealRect(revealTmp)
-                outline.setRoundRect(revealTmp.left.toInt(), revealTmp.top.toInt(), revealTmp.right.toInt(),
-                    revealTmp.bottom.toInt(), minOf(dpf(22f), revealTmp.width() / 2f, revealTmp.height() / 2f))
+                outline.setRoundRect(0, 0, v.width, v.height, dpf(22f))
             }
         }
         menuScroll.clipToOutline = true
-    }
-
-    // ---- the menu grows out of the gear button like a drop of glass (and shrinks back into it)
-
-    /** 0 = the gear button, 1 = the full menu (the spring overshoots a little past 1). */
-    private var menuReveal = 0f
-    private var menuAnim: ValueAnimator? = null
-    private val menuFrom = RectF()
-    private val revealTmp = RectF()
-
-    /** The shape at the current [menuReveal], in the menu view's own coordinates. */
-    private fun menuRevealRect(out: RectF) {
-        val w = menuScroll.width.toFloat()
-        val h = menuScroll.height.toFloat()
-        val g = menuReveal
-        // like a drop: it first stretches down into a tall pill, then spreads into the card
-        val gy = (g * 1.35f).coerceAtMost(1.04f).coerceAtLeast(0f)
-        val gx = ((g - 0.18f) / 0.82f).coerceIn(0f, 1.04f)
-        val ey = 1f - (1f - gy.coerceAtMost(1f)) * (1f - gy.coerceAtMost(1f)) + (gy - 1f).coerceAtLeast(0f)
-        val ex = 1f - (1f - gx.coerceAtMost(1f)) * (1f - gx.coerceAtMost(1f)) + (gx - 1f).coerceAtLeast(0f)
-        // the full card is anchored at its top right corner, by the button
-        val fl = lerp(menuFrom.left, 0f, ex)
-        val fr = lerp(menuFrom.right, w, ex.coerceAtMost(1f))
-        val ft = lerp(menuFrom.top, 0f, ey.coerceAtMost(1f))
-        val fb = lerp(menuFrom.bottom, h, ey)
-        out.set(fl.coerceAtLeast(-dpf(6f)), ft, fr.coerceAtMost(w + dpf(2f)), fb.coerceAtMost(h + dpf(6f)))
-        if (out.width() < 1f) out.right = out.left + 1f
-        if (out.height() < 1f) out.bottom = out.top + 1f
-    }
-
-    private fun applyMenuReveal() {
-        // the content clears up from a blur once the glass is big enough to hold it
-        val a = ((menuReveal - 0.55f) / 0.4f).coerceIn(0f, 1f)
-        menu.alpha = a
-        if (Build.VERSION.SDK_INT >= 31) {
-            val b = (1f - a) * dpf(10f)
-            menu.setRenderEffect(if (b > 0.5f) android.graphics.RenderEffect.createBlurEffect(b, b, android.graphics.Shader.TileMode.DECAL) else null)
-        }
-        menuScroll.invalidate()
-        menuScroll.invalidateOutline()
-        updateLens()
-    }
-
-    private fun animateMenu(target: Float, done: () -> Unit = {}) {
-        menuAnim?.cancel()
-        menuAnim = ValueAnimator.ofFloat(menuReveal, target).apply {
-            if (target > menuReveal) {
-                duration = 460
-                interpolator = OvershootInterpolator(1.1f)
-            } else {
-                duration = 280
-                interpolator = PathInterpolator(0.4f, 0f, 0.2f, 1f)
-            }
-            addUpdateListener {
-                menuReveal = it.animatedValue as Float
-                applyMenuReveal()
-            }
-            addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: android.animation.Animator) {
-                    if (menuAnim === animation) done()
-                }
-            })
-            start()
-        }
-    }
-
-    /** Where the gear button is, in the menu view's coordinates. */
-    private fun captureMenuFrom() {
-        val gear = view.findViewById<View>(R.id.btnGear)
-        offsetIn(gear, videoBox, offA)
-        offsetIn(menuScroll, videoBox, offB)
-        val l = offA[0] - offB[0]
-        val t = offA[1] - offB[1]
-        menuFrom.set(l, t, l + gear.width, t + gear.height)
     }
 
     private fun menuRow(icon: Int, title: String, value: String?, check: Boolean = false, click: () -> Unit): View {
@@ -1562,36 +1464,29 @@ class PlayerSheet(
         menuCard()
         fillMainMenu()
         menuScrim.visibility = View.VISIBLE
-        menuScroll.animate().cancel()
-        menuScroll.alpha = 1f
-        menuScroll.scaleX = 1f
-        menuScroll.scaleY = 1f
-        menuReveal = 0f
-        applyMenuReveal()
-        // the gear button's glass grows into the menu, the other buttons step aside
-        menuScroll.post {
-            captureMenuFrom()
-            animateMenu(1f)
-        }
-        controls.animate().alpha(0f).setDuration(140).start()
+        menuScroll.pivotX = dpf(240f)
+        menuScroll.pivotY = 0f
+        menuScroll.alpha = 0f
+        menuScroll.scaleX = 0.6f
+        menuScroll.scaleY = 0.6f
+        menuScroll.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(320)
+            .setInterpolator(OvershootInterpolator(1.2f)).start()
+        // the menu replaces the buttons while it is open
+        controls.animate().alpha(0f).setDuration(120).start()
         hideJob?.cancel()
     }
 
     private fun hideMenu() {
-        captureMenuFrom()
-        animateMenu(0f) {
+        menuScroll.animate().alpha(0f).scaleX(0.8f).scaleY(0.8f).setDuration(160).withEndAction {
             menuScrim.visibility = View.GONE
             val lp = menuScroll.layoutParams
             lp.height = ViewGroup.LayoutParams.WRAP_CONTENT
             menuScroll.layoutParams = lp
-        }
-        // the buttons come back as the glass shrinks into the gear
-        view.postDelayed({ showControls(autoHide = isPlaying) }, 150)
+        }.start()
+        showControls(autoHide = isPlaying)
     }
 
     private fun hideMenuNow() {
-        menuAnim?.cancel()
-        menuReveal = 0f
         menuScrim.visibility = View.GONE
     }
 
