@@ -190,6 +190,25 @@ class PlayerSheet(
     }
     private val chaptersList = RecyclerView(activity)
 
+    /** 0 = hidden, 1 = the "more videos" row is fully up. */
+    private var moreP = 0f
+    private var moreStart = 0f
+    private var moreAnim: ValueAnimator? = null
+    private val morePanel = DismissPanel(activity).apply {
+        orientation = LinearLayout.VERTICAL
+        isClickable = true
+        isFocusable = true
+        visibility = View.GONE
+    }
+    private val moreList = RecyclerView(activity)
+    private val moreAdapter = StripAdapter(onVideo = { v ->
+        closeMore(animate = false)
+        open(v.url)
+    }, onLong = { host.onVideoActions(it) })
+    private val moreChip = LinearLayout(activity)
+    private val moreChipThumb = ImageView(activity)
+
+
     private val chaptersAdapter = object : RecyclerView.Adapter<ChapterHolder>() {
         override fun getItemCount() = chapters.size
 
@@ -2211,24 +2230,6 @@ class PlayerSheet(
     }
 
     // ================================================================ more videos (fullscreen)
-
-    /** 0 = hidden, 1 = the "more videos" row is fully up. */
-    private var moreP = 0f
-    private var moreStart = 0f
-    private var moreAnim: ValueAnimator? = null
-    private val morePanel = DismissPanel(activity).apply {
-        orientation = LinearLayout.VERTICAL
-        isClickable = true
-        isFocusable = true
-        visibility = View.GONE
-    }
-    private val moreList = RecyclerView(activity)
-    private val moreAdapter = StripAdapter(onVideo = { v ->
-        closeMore(animate = false)
-        open(v.url)
-    }, onLong = { host.onVideoActions(it) })
-    private val moreChip = LinearLayout(activity)
-    private val moreChipThumb = ImageView(activity)
 
     private fun setupMore() {
         morePanel.background = GradientDrawable(

@@ -1,4 +1,4 @@
-## Lucent 1.17.0
+## Lucent 1.17.1
 
-- Fullscreen: swipe up in the middle of the video and a "More videos" row slides up from the bottom, pushing the video up (like YouTube). Swipe it down, tap the video or press X to close it
-- A "More videos" glass capsule next to the fullscreen button opens it too
+- Fixed: the app crashed on start in 1.17.0
+- Fullscreen: swipe up in the middle of the video and a "More videos" row slides up from the bottom (like YouTube); a "More videos" capsule next to the fullscreen button opens it too
