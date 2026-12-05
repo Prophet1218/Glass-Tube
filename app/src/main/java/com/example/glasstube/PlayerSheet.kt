@@ -540,11 +540,22 @@ class PlayerSheet(
         if (playerView == null) return
         val menuOn = menuScrim.visibility == View.VISIBLE && menuScroll.alpha > 0.02f
         val buttonsOn = progress >= 0.999f && controls.visibility == View.VISIBLE && controls.alpha > 0.02f
-        if (!menuOn && !buttonsOn) {
+        val moreOn = morePanel.visibility == View.VISIBLE && moreP > 0.001f
+        if (!menuOn && !buttonsOn && !moreOn) {
             l.clear()
             return
         }
-        if (menuOn) {
+        if (moreOn && !menuOn) {
+            // "more videos": the panel is liquid glass over the video
+            val pv = playerView ?: return
+            offsetIn(pv, videoBox, offA)
+            val vx = videoBox.left + videoBox.translationX + offA[0]
+            val vy = videoBox.top + videoBox.translationY + offA[1]
+            val top = morePanel.top + morePanel.translationY - vy
+            l.setSlot(0, morePanel.left - vx, top, morePanel.right - vx, top + morePanel.height + dpf(40f),
+                dpf(24f), dpf(10f), 1f)
+            for (i in 1 until LensEffect.SLOTS) l.clearSlot(i)
+        } else if (menuOn) {
             lensRect(menuScroll)
             l.setSlot(0, tmp.left, tmp.top, tmp.right, tmp.bottom, dpf(22f), dpf(6f), menuScroll.alpha)
             for (i in 1 until LensEffect.SLOTS) l.clearSlot(i)
@@ -2232,12 +2243,20 @@ class PlayerSheet(
     // ================================================================ more videos (fullscreen)
 
     private fun setupMore() {
-        morePanel.background = GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(Color.argb(150, 0, 0, 0), Color.argb(225, 0, 0, 0))
-        ).apply {
-            cornerRadii = floatArrayOf(dpf(24f), dpf(24f), dpf(24f), dpf(24f), 0f, 0f, 0f, 0f)
-        }
+        // liquid glass over the video (the lens blurs and bends it), with a dark veil so the
+        // white text stays readable
+        morePanel.background = LayerDrawable(arrayOf(
+            GradientDrawable().apply {
+                cornerRadius = dpf(24f)
+                setColor(if (Glass.lensSupported()) Color.argb(120, 12, 14, 18) else Color.argb(200, 12, 14, 18))
+            },
+            GlassSkinDrawable(density).apply {
+                cornerRadius = dpf(24f)
+                setTint(0.6f, null)
+                setRim(true)
+                setContentColor(Color.WHITE)
+            }
+        ))
         val header = LinearLayout(activity)
         header.orientation = LinearLayout.HORIZONTAL
         header.gravity = Gravity.CENTER_VERTICAL
@@ -2355,10 +2374,12 @@ class PlayerSheet(
         moreP = p.coerceIn(0f, 1f)
         morePanel.translationY = moreHeight() * (1f - moreP)
         applyMoreVideoShift(moreP)
+        updateLens()
     }
 
     private fun applyMoreVideoShift(p: Float) {
         videoBox.translationY = -moreHeight() * 0.5f * p.coerceIn(0f, 1f)
+        updateLens()
     }
 
     private fun animateMore(target: Float, done: () -> Unit = {}) {
@@ -2393,6 +2414,7 @@ class PlayerSheet(
             morePanel.visibility = View.GONE
             morePanel.translationY = 0f
             videoBox.translationY = 0f
+            updateLens()
         }
         if (!animate) {
             moreAnim?.cancel()

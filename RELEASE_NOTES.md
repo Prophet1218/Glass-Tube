@@ -1,4 +1,3 @@
-## Lucent 1.17.1
+## Lucent 1.18.0
 
-- Fixed: the app crashed on start in 1.17.0
-- Fullscreen: swipe up in the middle of the video and a "More videos" row slides up from the bottom (like YouTube); a "More videos" capsule next to the fullscreen button opens it too
+- The "More videos" panel in fullscreen is now liquid glass: the video behind it is blurred and bent at the edge, with a dark veil so the text stays readable
