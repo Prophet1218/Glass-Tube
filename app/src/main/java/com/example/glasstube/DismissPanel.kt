@@ -19,6 +19,8 @@ class DismissPanel(context: Context) : LinearLayout(context) {
     var canScrollUp: () -> Boolean = { false }
     var onDismiss: () -> Unit = {}
     var onSettle: () -> Unit = {}
+    /** Called with the vertical offset while it is dragged or springs back. */
+    var onMove: (Float) -> Unit = {}
 
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private var downX = 0f
@@ -87,7 +89,10 @@ class DismissPanel(context: Context) : LinearLayout(context) {
                     else if (!side && dy > slop && abs(dy) > abs(dx)) start()
                 }
                 if (dragging) {
-                    if (side) translationX = dx.coerceAtLeast(0f) else translationY = dy.coerceAtLeast(0f)
+                    if (side) translationX = dx.coerceAtLeast(0f) else {
+                        translationY = dy.coerceAtLeast(0f)
+                        onMove(translationY)
+                    }
                 }
                 return true
             }
@@ -106,6 +111,7 @@ class DismissPanel(context: Context) : LinearLayout(context) {
                     } else {
                         animate().translationX(0f).translationY(0f).setDuration(240)
                             .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f))
+                            .setUpdateListener { onMove(translationY) }
                             .withEndAction { onSettle() }.start()
                     }
                 }

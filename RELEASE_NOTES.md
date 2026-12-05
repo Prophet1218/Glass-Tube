@@ -1,3 +1,4 @@
-## Lucent 1.16.0
+## Lucent 1.17.0
 
-- App icon picker: a capsule switcher at the top chooses the icon shape (Original, Smaller, Disc, Capsule); every shape has all four styles (Plain, Frosted glass, Liquid glass, Grey base) in every colour
+- Fullscreen: swipe up in the middle of the video and a "More videos" row slides up from the bottom, pushing the video up (like YouTube). Swipe it down, tap the video or press X to close it
+- A "More videos" glass capsule next to the fullscreen button opens it too

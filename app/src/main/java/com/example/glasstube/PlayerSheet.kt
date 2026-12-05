@@ -375,6 +375,7 @@ class PlayerSheet(
         commentsList.layoutManager = LinearLayoutManager(activity)
         commentsList.adapter = commentsAdapter
         setupChapters()
+        setupMore()
         commentsList.itemAnimator = null
         commentsList.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
@@ -601,6 +602,10 @@ class PlayerSheet(
                 closeChapters()
                 true
             }
+            moreP > 0.01f -> {
+                closeMore()
+                true
+            }
             commentsPanel.visibility == View.VISIBLE -> {
                 closeComments()
                 true
@@ -747,7 +752,7 @@ class PlayerSheet(
 
     // ================================================================ touch on the video
 
-    private enum class Drag { NONE, SHEET, DISMISS, FULL_UP, FULL_DOWN, VOLUME, BRIGHTNESS }
+    private enum class Drag { NONE, SHEET, DISMISS, FULL_UP, FULL_DOWN, VOLUME, BRIGHTNESS, MORE }
 
     private var startLevel = 0f
 
@@ -772,6 +777,10 @@ class PlayerSheet(
 
         override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
             if (progress < 0.999f) return true
+            if (moreP > 0.01f) {
+                closeMore()
+                return true
+            }
             if (controlsShown) hideControls() else showControls(autoHide = true)
             return true
         }
@@ -816,11 +825,14 @@ class PlayerSheet(
                         // the middle leaves fullscreen
                         fullscreen && settings.swipeControls && downXLocal < videoBox.width * 0.21f -> Drag.BRIGHTNESS
                         fullscreen && settings.swipeControls && downXLocal > videoBox.width * 0.82f -> Drag.VOLUME
-                        fullscreen -> if (dy > 0) Drag.FULL_DOWN else Drag.NONE
+                        // "more videos": pull up in the middle (and down again to close it)
+                        fullscreen && moreP > 0.5f -> Drag.MORE
+                        fullscreen -> if (dy > 0) Drag.FULL_DOWN else if (related.isNotEmpty()) Drag.MORE else Drag.NONE
                         startProgress < 0.01f -> if (dy > 0) Drag.DISMISS else Drag.SHEET
                         startProgress > 0.99f && dy < 0 -> Drag.FULL_UP
                         else -> Drag.SHEET
                     }
+                    if (drag == Drag.MORE) beginMoreDrag()
                     if (drag != Drag.NONE) {
                         progressAnim?.cancel()
                         val cancel = MotionEvent.obtain(ev)
@@ -853,6 +865,7 @@ class PlayerSheet(
                     }
                     Drag.BRIGHTNESS -> setBrightness(startLevel - dy / (videoBox.height * 0.75f))
                     Drag.VOLUME -> setVolume(startLevel - dy / (videoBox.height * 0.75f))
+                    Drag.MORE -> setMore(moreStart - dy / moreHeight().coerceAtLeast(1f))
                     Drag.NONE -> gestures.onTouchEvent(ev)
                 }
             }
@@ -885,6 +898,10 @@ class PlayerSheet(
                         if (dy > dpf(50f) || vy > 900) exitFullscreen()
                     }
                     Drag.VOLUME, Drag.BRIGHTNESS -> hideHud()
+                    Drag.MORE -> {
+                        val open = if (vy < -900) true else if (vy > 900) false else moreP > 0.35f
+                        if (open) openMore() else closeMore()
+                    }
                     Drag.NONE -> gestures.onTouchEvent(ev)
                 }
                 drag = Drag.NONE
@@ -1315,6 +1332,7 @@ class PlayerSheet(
         full.layoutParams = fl
         icFull.setImageResource(if (fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen)
         fsTitleBox.visibility = if (fullscreen) View.VISIBLE else View.GONE
+        updateMoreChip()
     }
 
     // ================================================================ settings menu (liquid glass over the video)
@@ -1755,6 +1773,7 @@ class PlayerSheet(
 
         val rel = info.relatedItems.filterIsInstance<StreamInfoItem>().mapNotNull { Video.from(activity, it) }
         related = rel
+        updateMoreChip()
         nextUp = rel.firstOrNull { !it.isShort && !it.isLive }
         v.findViewById<View>(R.id.related).visibility = View.GONE
         detailHeader = v
@@ -1881,6 +1900,7 @@ class PlayerSheet(
         }
         detailHeader = v
         related = emptyList()
+        updateMoreChip()
         refreshDetailRows()
     }
 
@@ -2190,6 +2210,197 @@ class PlayerSheet(
         if (isPlaying && controlsShown) scheduleHide()
     }
 
+    // ================================================================ more videos (fullscreen)
+
+    /** 0 = hidden, 1 = the "more videos" row is fully up. */
+    private var moreP = 0f
+    private var moreStart = 0f
+    private var moreAnim: ValueAnimator? = null
+    private val morePanel = DismissPanel(activity).apply {
+        orientation = LinearLayout.VERTICAL
+        isClickable = true
+        isFocusable = true
+        visibility = View.GONE
+    }
+    private val moreList = RecyclerView(activity)
+    private val moreAdapter = StripAdapter(onVideo = { v ->
+        closeMore(animate = false)
+        open(v.url)
+    }, onLong = { host.onVideoActions(it) })
+    private val moreChip = LinearLayout(activity)
+    private val moreChipThumb = ImageView(activity)
+
+    private fun setupMore() {
+        morePanel.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.argb(150, 0, 0, 0), Color.argb(225, 0, 0, 0))
+        ).apply {
+            cornerRadii = floatArrayOf(dpf(24f), dpf(24f), dpf(24f), dpf(24f), 0f, 0f, 0f, 0f)
+        }
+        val header = LinearLayout(activity)
+        header.orientation = LinearLayout.HORIZONTAL
+        header.gravity = Gravity.CENTER_VERTICAL
+        header.setPadding(dp(24), dp(10), dp(14), dp(4))
+        val title = TextView(activity)
+        title.setText(R.string.more_videos)
+        title.setTextColor(Color.WHITE)
+        title.textSize = 17f
+        title.setTypeface(title.typeface, Typeface.BOLD)
+        header.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val close = ImageView(activity)
+        close.setImageResource(R.drawable.ic_x)
+        close.setColorFilter(Color.WHITE)
+        close.setPadding(dp(11), dp(11), dp(11), dp(11))
+        close.contentDescription = activity.getString(R.string.close)
+        close.setOnClickListener { closeMore() }
+        header.addView(close, LinearLayout.LayoutParams(dp(42), dp(42)))
+        morePanel.addView(header)
+
+        moreList.layoutManager = LinearLayoutManager(activity, LinearLayoutManager.HORIZONTAL, false)
+        moreList.adapter = moreAdapter
+        moreList.overScrollMode = View.OVER_SCROLL_NEVER
+        moreList.clipToPadding = false
+        moreList.setPadding(dp(20), 0, dp(20), dp(14))
+        // the cards sit on a dark panel here: wider, white text
+        moreList.addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
+            override fun onChildViewAttachedToWindow(v: View) {
+                val lp = v.layoutParams
+                if (lp.width != dp(230)) {
+                    lp.width = dp(230)
+                    v.layoutParams = lp
+                }
+                v.findViewById<TextView>(R.id.title)?.setTextColor(Color.WHITE)
+                v.findViewById<TextView>(R.id.meta)?.setTextColor(Color.argb(180, 255, 255, 255))
+            }
+
+            override fun onChildViewDetachedFromWindow(v: View) {}
+        })
+        morePanel.addView(moreList, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        morePanel.canScrollUp = { false }
+        morePanel.onMove = { ty -> applyMoreVideoShift(1f - ty / moreHeight().coerceAtLeast(1f)) }
+        morePanel.onDismiss = { closeMore(fromDrag = true) }
+        view.addView(morePanel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+
+        // "More videos" capsule next to the fullscreen button, with the first video's picture
+        moreChip.orientation = LinearLayout.HORIZONTAL
+        moreChip.gravity = Gravity.CENTER_VERTICAL
+        moreChip.background = Glass.overVideo(activity, dpf(15f))
+        moreChip.setPadding(dp(12), 0, dp(4), 0)
+        val chipText = TextView(activity)
+        chipText.setText(R.string.more_videos)
+        chipText.setTextColor(Color.argb(242, 255, 255, 255))
+        chipText.textSize = 12f
+        moreChip.addView(chipText)
+        moreChipThumb.scaleType = ImageView.ScaleType.CENTER_CROP
+        moreChipThumb.clipToOutline = true
+        moreChipThumb.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(v: View, outline: Outline) {
+                outline.setRoundRect(0, 0, v.width, v.height, dpf(6f))
+            }
+        }
+        moreChip.addView(moreChipThumb, LinearLayout.LayoutParams(dp(40), dp(22)).apply { marginStart = dp(8) })
+        moreChip.contentDescription = activity.getString(R.string.more_videos)
+        moreChip.visibility = View.GONE
+        moreChip.setOnClickListener {
+            if (!controlsShown) {
+                showControls(autoHide = isPlaying)
+                return@setOnClickListener
+            }
+            if (moreP > 0.5f) closeMore() else openMore()
+        }
+        controls.addView(moreChip, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30),
+            Gravity.BOTTOM or Gravity.END).apply {
+            bottomMargin = dp(74)
+            marginEnd = dp(24 + 38 + 8)
+        })
+    }
+
+    private fun updateMoreChip() {
+        val show = fullscreen && related.isNotEmpty()
+        moreChip.visibility = if (show) View.VISIBLE else View.GONE
+        if (show) moreChipThumb.load(related.first().thumb) { crossfade(120) }
+    }
+
+    private fun moreHeight(): Float {
+        if (morePanel.height > 0) return morePanel.height.toFloat()
+        morePanel.measure(
+            View.MeasureSpec.makeMeasureSpec(view.width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(view.height, View.MeasureSpec.AT_MOST)
+        )
+        return morePanel.measuredHeight.toFloat()
+    }
+
+    private fun prepareMore() {
+        if (morePanel.visibility != View.VISIBLE) {
+            moreAdapter.submit(related.filter { !it.isShort })
+            moreList.scrollToPosition(0)
+            morePanel.visibility = View.VISIBLE
+            morePanel.translationY = moreHeight()
+        }
+        hideJob?.cancel()
+        if (controlsShown) hideControls(fast = true)
+        if (chaptersPanel.visibility == View.VISIBLE) closeChapters()
+    }
+
+    private fun beginMoreDrag() {
+        moreAnim?.cancel()
+        prepareMore()
+        moreStart = moreP
+    }
+
+    /** The row slides up from the bottom and pushes the video up (like YouTube). */
+    private fun setMore(p: Float) {
+        moreP = p.coerceIn(0f, 1f)
+        morePanel.translationY = moreHeight() * (1f - moreP)
+        applyMoreVideoShift(moreP)
+    }
+
+    private fun applyMoreVideoShift(p: Float) {
+        videoBox.translationY = -moreHeight() * 0.5f * p.coerceIn(0f, 1f)
+    }
+
+    private fun animateMore(target: Float, done: () -> Unit = {}) {
+        moreAnim?.cancel()
+        moreAnim = ValueAnimator.ofFloat(moreP, target).apply {
+            duration = if (target > moreP) 380 else 280
+            interpolator = sheetEase
+            addUpdateListener { setMore(it.animatedValue as Float) }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (moreAnim === animation) done()
+                }
+            })
+            start()
+        }
+    }
+
+    private fun openMore() {
+        if (!fullscreen || related.isEmpty()) return
+        prepareMore()
+        animateMore(1f)
+    }
+
+    private fun closeMore(animate: Boolean = true, fromDrag: Boolean = false) {
+        if (morePanel.visibility != View.VISIBLE && moreP == 0f) return
+        if (fromDrag) {
+            // the panel was swiped down: carry on from where the finger left it
+            moreP = (1f - morePanel.translationY / moreHeight().coerceAtLeast(1f)).coerceIn(0f, 1f)
+        }
+        val finish = {
+            moreP = 0f
+            morePanel.visibility = View.GONE
+            morePanel.translationY = 0f
+            videoBox.translationY = 0f
+        }
+        if (!animate) {
+            moreAnim?.cancel()
+            finish()
+        } else {
+            animateMore(0f) { finish() }
+        }
+    }
+
     // ================================================================ comments
 
     /** Answers under a comment: open or not, loaded so far, and the next page. */
@@ -2489,6 +2700,7 @@ class PlayerSheet(
 
     private fun exitFullscreen() {
         if (!fullscreen) return
+        closeMore(animate = false)
         hideControlsForSwitch()
         fullscreen = false
         val byRotation = fullscreenByRotation
