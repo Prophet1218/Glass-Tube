@@ -228,4 +228,5 @@
     <string name="more_videos">More videos</string>
     <string name="zoom_fill">Zoomed to fill</string>
     <string name="zoom_original">Original</string>
+    <string name="speed_2x">2× speed  ▸▸</string>
 </resources>

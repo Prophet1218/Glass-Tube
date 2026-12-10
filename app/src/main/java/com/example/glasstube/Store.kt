@@ -14,14 +14,31 @@ class Store(ctx: Context) {
     private val settings = Settings(ctx)
 
     /** Where the user stopped watching [id] (0 if unknown or finished). */
-    fun position(id: String): Long = positions.getLong(id, 0L)
+    fun position(id: String): Long = positions.getLong(id, 0L).coerceAtLeast(0L)
 
     fun savePosition(id: String, ms: Long, durationMs: Long) {
         val e = positions.edit()
-        // near the start or the end: nothing to resume
-        if (ms < 15_000 || (durationMs > 0 && ms > durationMs - 20_000)) e.remove(id) else e.putLong(id, ms)
+        // near the start: nothing to resume; at the end: marked as watched (full red bar, starts over)
+        when {
+            durationMs > 0 && ms > durationMs - 20_000 -> e.putLong(id, FINISHED)
+            ms < 15_000 -> { if (positions.getLong(id, 0L) != FINISHED) e.remove(id) }
+            else -> e.putLong(id, ms)
+        }
         e.apply()
         if (positions.all.size > 300) positions.edit().clear().apply()
+    }
+
+    companion object {
+        const val FINISHED = -1L
+
+        /** How much of [id] was watched, 0..1 (for the red bar under thumbnails). */
+        fun watched(ctx: Context, id: String?, durationSec: Long): Float {
+            if (id.isNullOrEmpty()) return 0f
+            val v = ctx.getSharedPreferences("positions", Context.MODE_PRIVATE).getLong(id, 0L)
+            if (v == FINISHED) return 1f
+            if (v <= 0L || durationSec <= 0L) return 0f
+            return (v / (durationSec * 1000f)).coerceIn(0f, 1f)
+        }
     }
 
     fun history(): List<Video> = readList("history")

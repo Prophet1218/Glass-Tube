@@ -416,6 +416,7 @@ class VideoAdapter(
         val ctx = v.context
         v.findViewById<ImageView>(R.id.thumb).load(video.thumb) { crossfade(180) }
         bindBadge(v.findViewById(R.id.badge), video)
+        (v.findViewById<View>(R.id.thumbBox) as? ViewGroup)?.let { WatchBar.bind(it, video, 16f) }
         v.findViewById<TextView>(R.id.title).text = video.title
         v.findViewById<TextView>(R.id.meta).text = Format.joinDot(video.channel, video.viewsText, video.dateText)
         val avatar = v.findViewById<ImageView>(R.id.avatar)
@@ -508,6 +509,7 @@ class StripAdapter(
         val video = list[position]
         v.findViewById<ImageView>(R.id.thumb).load(video.thumb) { crossfade(150) }
         VideoAdapter.bindBadge(v.findViewById(R.id.badge), video)
+        (v.findViewById<View>(R.id.thumb)?.parent as? ViewGroup)?.let { WatchBar.bind(it, video, 12f) }
         v.findViewById<TextView>(R.id.title).text = video.title
         v.findViewById<TextView>(R.id.meta).text = video.channel.orEmpty()
         v.setOnClickListener { onVideo(video) }

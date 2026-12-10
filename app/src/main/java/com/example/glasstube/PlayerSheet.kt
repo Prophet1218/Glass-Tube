@@ -827,6 +827,10 @@ class PlayerSheet(
             return true
         }
 
+        override fun onLongPress(e: MotionEvent) {
+            startFastHold()
+        }
+
         override fun onDoubleTap(e: MotionEvent): Boolean {
             if (progress < 0.999f) return true
             val third = videoBox.width / 3f
@@ -844,6 +848,14 @@ class PlayerSheet(
 
     @SuppressLint("ClickableViewAccessibility")
     private fun onVideoTouch(ev: MotionEvent): Boolean {
+        // holding the video plays at 2x; letting go returns to the normal speed
+        if (fastHold) {
+            if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+                stopFastHold()
+                drag = Drag.NONE
+            }
+            return true
+        }
         // two fingers in fullscreen: pinch to zoom (fill the screen / back to the whole picture)
         if (fullscreen && moreP < 0.01f) {
             if (ev.actionMasked == MotionEvent.ACTION_POINTER_DOWN && !pinching &&
@@ -1010,6 +1022,38 @@ class PlayerSheet(
         showHud(R.drawable.ic_brightness, level)
     }
 
+    // ================================================================ hold for 2x speed
+
+    private var fastHold = false
+    private var holdPrevSpeed = 1f
+
+    private fun startFastHold() {
+        val p = service?.player ?: return
+        if (progress < 0.999f || drag != Drag.NONE || pinching || moreP > 0.01f) return
+        if (!p.isPlaying) return
+        fastHold = true
+        holdPrevSpeed = p.playbackParameters.speed
+        p.setPlaybackSpeed(2f)
+        videoBox.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        if (controlsShown) hideControls()
+        val pill = zoomPill
+        pill.setText(R.string.speed_2x)
+        pill.bringToFront()
+        pill.animate().cancel()
+        pill.scaleX = 0.85f
+        pill.scaleY = 0.85f
+        pill.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(0).setDuration(180)
+            .setInterpolator(OvershootInterpolator(1.4f)).start()
+    }
+
+    private fun stopFastHold() {
+        if (!fastHold) return
+        fastHold = false
+        service?.player?.setPlaybackSpeed(holdPrevSpeed)
+        zoomPill.animate().cancel()
+        zoomPill.animate().alpha(0f).setStartDelay(0).setDuration(200).start()
+    }
+
     // ================================================================ pinch to zoom (fullscreen)
 
     private var pinching = false
@@ -1119,7 +1163,7 @@ class PlayerSheet(
         p.scaleY = 0.85f
         p.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180)
             .setInterpolator(OvershootInterpolator(1.4f)).withEndAction {
-                p.animate().alpha(0f).setStartDelay(900).setDuration(260).start()
+                p.animate().alpha(0f).setStartDelay(900).setDuration(260).withEndAction { p.animate().startDelay = 0 }.start()
             }.start()
     }
 

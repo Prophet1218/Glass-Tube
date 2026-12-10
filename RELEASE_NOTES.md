@@ -1,3 +1,4 @@
-## Lucent 1.20.0
+## Lucent 1.21.0
 
-- Fullscreen: pinch to zoom. Spread two fingers and the picture fills the whole screen (the edges are cropped), pinch in to see the whole video again; a small glass label shows which one is on. The choice stays for the next videos until you leave fullscreen
+- Hold the video to play it at 2x speed; let go to return to the normal speed (a small glass label shows it)
+- Red "watched" bar under thumbnails: how far you got in a video (full bar when finished). Half-watched videos still continue where you stopped
