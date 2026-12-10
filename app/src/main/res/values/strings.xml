@@ -226,4 +226,6 @@
     <string name="color_pink">Pink</string>
     <string name="top_recent">Recent</string>
     <string name="more_videos">More videos</string>
+    <string name="zoom_fill">Zoomed to fill</string>
+    <string name="zoom_original">Original</string>
 </resources>

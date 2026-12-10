@@ -225,4 +225,6 @@
     <string name="color_pink">Rózsaszín</string>
     <string name="top_recent">Friss</string>
     <string name="more_videos">Több videó</string>
+    <string name="zoom_fill">Kitöltéshez nagyítva</string>
+    <string name="zoom_original">Eredeti méret</string>
 </resources>

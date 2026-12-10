@@ -25,6 +25,7 @@ import android.view.GestureDetector
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.OrientationEventListener
 import android.view.VelocityTracker
 import android.view.View
@@ -476,6 +477,10 @@ class PlayerSheet(
         playerHolder.addView(pv)
         pv.player = service?.player
         playerView = pv
+        // a new video size or a turn of the phone: "fill" keeps filling the screen
+        pv.findViewById<View>(androidx.media3.ui.R.id.exo_content_frame)?.addOnLayoutChangeListener { v, l, tp, r, b, ol, ot, or, ob ->
+            if (r - l != or - ol || b - tp != ob - ot) v.post { refitZoom() }
+        }
         lens = if (Glass.lensSupported()) {
             try {
                 LensEffect(pv).apply {
@@ -839,6 +844,28 @@ class PlayerSheet(
 
     @SuppressLint("ClickableViewAccessibility")
     private fun onVideoTouch(ev: MotionEvent): Boolean {
+        // two fingers in fullscreen: pinch to zoom (fill the screen / back to the whole picture)
+        if (fullscreen && moreP < 0.01f) {
+            if (ev.actionMasked == MotionEvent.ACTION_POINTER_DOWN && !pinching &&
+                (drag == Drag.NONE || drag == Drag.VOLUME || drag == Drag.BRIGHTNESS)) {
+                pinching = true
+                if (drag == Drag.VOLUME || drag == Drag.BRIGHTNESS) hideHud()
+                drag = Drag.NONE
+                val cancel = MotionEvent.obtain(ev)
+                cancel.action = MotionEvent.ACTION_CANCEL
+                gestures.onTouchEvent(cancel)
+                cancel.recycle()
+            }
+            if (pinching) {
+                scaleDetector.onTouchEvent(ev)
+                if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+                    pinching = false
+                    endPinch()
+                }
+                return true
+            }
+            scaleDetector.onTouchEvent(ev)
+        }
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = ev.rawX
@@ -981,6 +1008,119 @@ class PlayerSheet(
         val level = v.coerceIn(0.01f, 1f)
         activity.window.attributes = activity.window.attributes.apply { screenBrightness = level }
         showHud(R.drawable.ic_brightness, level)
+    }
+
+    // ================================================================ pinch to zoom (fullscreen)
+
+    private var pinching = false
+    /** Current zoom of the picture: 1 = the whole video, [fillScale] = fills the screen. */
+    private var zoom = 1f
+    private var zoomFill = false
+    private var zoomAnim: ValueAnimator? = null
+    private val scaleDetector = ScaleGestureDetector(activity, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
+            zoomAnim?.cancel()
+            return pinching
+        }
+
+        override fun onScale(detector: ScaleGestureDetector): Boolean {
+            val fill = fillScale()
+            // follows the fingers, with a little give past both ends
+            val z = zoom * detector.scaleFactor
+            zoom = z.coerceIn(0.92f, fill * 1.08f)
+            applyZoom()
+            return true
+        }
+    }).apply { isQuickScaleEnabled = false }
+
+    private fun contentFrame(): View? =
+        playerView?.findViewById(androidx.media3.ui.R.id.exo_content_frame)
+
+    /** How much the picture has to grow to fill the whole screen (crops the edges). */
+    private fun fillScale(): Float {
+        val pv = playerView ?: return 1f
+        val cf = contentFrame() ?: return 1f
+        if (cf.width <= 0 || cf.height <= 0) return 1f
+        return maxOf(pv.width.toFloat() / cf.width, pv.height.toFloat() / cf.height, 1f)
+    }
+
+    private fun applyZoom() {
+        val cf = contentFrame() ?: return
+        cf.scaleX = zoom
+        cf.scaleY = zoom
+    }
+
+    private fun endPinch() {
+        val fill = fillScale()
+        if (fill <= 1.01f) {
+            animateZoom(1f)
+            return
+        }
+        // past about a third of the way it snaps to "fill", otherwise back to the whole picture
+        val toFill = if (zoomFill) zoom > fill - (fill - 1f) * 0.35f else zoom > 1f + (fill - 1f) * 0.35f
+        if (toFill != zoomFill) showZoomPill(if (toFill) R.string.zoom_fill else R.string.zoom_original)
+        zoomFill = toFill
+        animateZoom(if (toFill) fill else 1f)
+    }
+
+    private fun animateZoom(target: Float) {
+        zoomAnim?.cancel()
+        zoomAnim = ValueAnimator.ofFloat(zoom, target).apply {
+            duration = 320
+            interpolator = OvershootInterpolator(0.8f)
+            addUpdateListener {
+                zoom = it.animatedValue as Float
+                applyZoom()
+            }
+            start()
+        }
+    }
+
+    /** Back to the whole picture (leaving fullscreen). */
+    private fun resetZoom(animate: Boolean) {
+        zoomFill = false
+        pinching = false
+        if (animate) animateZoom(1f) else {
+            zoomAnim?.cancel()
+            zoom = 1f
+            applyZoom()
+        }
+    }
+
+    /** A new video or a turn of the phone: keep "fill" filling. */
+    private fun refitZoom() {
+        if (!fullscreen || pinching) return
+        val target = if (zoomFill) fillScale() else 1f
+        if (abs(zoom - target) > 0.001f && zoomAnim?.isRunning != true) {
+            zoom = target
+            applyZoom()
+        }
+    }
+
+    private val zoomPill: TextView by lazy {
+        TextView(activity).apply {
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setPadding(dp(16), 0, dp(16), 0)
+            background = Glass.overVideo(activity, dpf(17f))
+            alpha = 0f
+            videoBox.addView(this, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34),
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(28) })
+        }
+    }
+
+    private fun showZoomPill(text: Int) {
+        val p = zoomPill
+        p.setText(text)
+        p.bringToFront()
+        p.animate().cancel()
+        p.scaleX = 0.85f
+        p.scaleY = 0.85f
+        p.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180)
+            .setInterpolator(OvershootInterpolator(1.4f)).withEndAction {
+                p.animate().alpha(0f).setStartDelay(900).setDuration(260).start()
+            }.start()
     }
 
     private fun showHud(icon: Int, level: Float) {
@@ -2731,6 +2871,7 @@ class PlayerSheet(
 
     private fun exitFullscreen() {
         if (!fullscreen) return
+        resetZoom(animate = false)
         closeMore(animate = false)
         hideControlsForSwitch()
         fullscreen = false
