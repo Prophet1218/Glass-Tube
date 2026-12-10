@@ -28,19 +28,6 @@ class Store(ctx: Context) {
         if (positions.all.size > 300) positions.edit().clear().apply()
     }
 
-    companion object {
-        const val FINISHED = -1L
-
-        /** How much of [id] was watched, 0..1 (for the red bar under thumbnails). */
-        fun watched(ctx: Context, id: String?, durationSec: Long): Float {
-            if (id.isNullOrEmpty()) return 0f
-            val v = ctx.getSharedPreferences("positions", Context.MODE_PRIVATE).getLong(id, 0L)
-            if (v == FINISHED) return 1f
-            if (v <= 0L || durationSec <= 0L) return 0f
-            return (v / (durationSec * 1000f)).coerceIn(0f, 1f)
-        }
-    }
-
     fun history(): List<Video> = readList("history")
 
     fun addToHistory(v: Video) {
@@ -193,6 +180,16 @@ class Store(ctx: Context) {
     }
 
     companion object {
+        const val FINISHED = -1L
+
+        /** How much of [id] was watched, 0..1 (for the red bar under thumbnails). */
+        fun watched(ctx: Context, id: String?, durationSec: Long): Float {
+            if (id.isNullOrEmpty()) return 0f
+            val v = ctx.getSharedPreferences("positions", Context.MODE_PRIVATE).getLong(id, 0L)
+            if (v == FINISHED) return 1f
+            if (v <= 0L || durationSec <= 0L) return 0f
+            return (v / (durationSec * 1000f)).coerceIn(0f, 1f)
+        }
         private const val MAX_HISTORY = 200
         private const val MAX_SOURCES = 8
     }
