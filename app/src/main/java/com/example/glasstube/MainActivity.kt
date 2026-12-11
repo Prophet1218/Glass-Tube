@@ -658,6 +658,18 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
 
     // ================================================================ glass
 
+    /** The window's background colour (what shows where the page itself is transparent). */
+    private fun windowBackgroundColor(): Int {
+        val bg = window.decorView.background
+        if (bg is android.graphics.drawable.ColorDrawable) return bg.color
+        val tv = android.util.TypedValue()
+        if (theme.resolveAttribute(android.R.attr.windowBackground, tv, true) &&
+            tv.type >= android.util.TypedValue.TYPE_FIRST_COLOR_INT && tv.type <= android.util.TypedValue.TYPE_LAST_COLOR_INT) {
+            return tv.data
+        }
+        return if (Glass.isNight(this)) Color.BLACK else Color.WHITE
+    }
+
     private fun setupGlass() {
         lensOn = Glass.lensSupported() && try {
             lens = LensEffect(content).apply {
@@ -666,6 +678,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
                 // edge light that picks up the colour of the content behind it
                 setRim(Color.argb(150, 255, 255, 255), dpf(2.2f))
                 rimLift = if (Glass.isNight(this@MainActivity)) 0f else 0.6f
+                setBaseColor(windowBackgroundColor())
                 setConvex(0f, 0f)
             }
             true

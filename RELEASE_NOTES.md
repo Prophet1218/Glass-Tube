@@ -1,4 +1,3 @@
-## Lucent 1.21.1
+## Lucent 1.21.2
 
-- Light mode: the blur under the status bar is now a light frosted band (dark pictures scrolling under it no longer turn it black)
-- Light mode: no dark line around the bottom bar and the search button over dark pictures – the edge light is lifted toward white
+- Light mode: the dark band under the status bar is gone – the blur there was laid over black where the page is transparent; now it uses the app's light background

@@ -165,6 +165,16 @@ class LensEffect(private val target: View) {
     }
 
     /** Az üveg pereme és enyhe fehér fátyla, ha a shader rajzolja (0 alfa = nincs). */
+    /**
+     * The colour behind the content (the window background). Where the page itself is
+     * transparent, the blur under the status bar is laid over this colour instead of black.
+     */
+    private val baseColor = floatArrayOf(0f, 0f, 0f, 0f)
+
+    fun setBaseColor(color: Int) {
+        if (set(baseColor, Color.red(color) / 255f, Color.green(color) / 255f, Color.blue(color) / 255f, 1f)) dirty = true
+    }
+
     /** Light mode: the edge band is lifted toward white, so it never shows as a dark line. */
     var rimLift = 0f
         set(v) {
@@ -223,6 +233,7 @@ class LensEffect(private val target: View) {
         shader.setFloatUniform("rimColor", rim)
         shader.setFloatUniform("rimWidth", rimWidth)
         shader.setFloatUniform("rimLift", rimLift)
+        shader.setFloatUniform("baseColor", baseColor)
         shader.setFloatUniform("convex", convex)
         shader.setFloatUniform("convexRefr", convexRefr)
         shader.setFloatUniform("lens0", lens0)
@@ -327,6 +338,7 @@ uniform vec4 padColor;
 uniform vec4 rimColor;
 uniform float rimWidth;
 uniform float rimLift;
+uniform vec4 baseColor;
 uniform float convex;
 uniform float convexRefr;
 uniform float lens0;
@@ -530,6 +542,8 @@ half4 rest(vec2 c) {
             // az elmosott és az éles kép között átúsztatunk, így nincs látható határ
             col = mix(vec4(tap(c)), col, w);
         }
+        // transparent parts of the page: the window background is behind them, not black
+        col.rgb = col.rgb + baseColor.rgb * (1.0 - col.a) * baseColor.a;
         float ta = topTint.a * w;
         col.rgb = col.rgb * (1.0 - ta) + topTint.rgb * ta;
         col.a = 1.0;
