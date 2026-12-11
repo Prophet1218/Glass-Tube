@@ -1,4 +1,4 @@
-## Lucent 1.21.0
+## Lucent 1.21.1
 
-- Hold the video to play it at 2x speed; let go to return to the normal speed (a small glass label shows it)
-- Red "watched" bar under thumbnails: how far you got in a video (full bar when finished). Half-watched videos still continue where you stopped
+- Light mode: the blur under the status bar is now a light frosted band (dark pictures scrolling under it no longer turn it black)
+- Light mode: no dark line around the bottom bar and the search button over dark pictures – the edge light is lifted toward white

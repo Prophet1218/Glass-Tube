@@ -665,6 +665,7 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
                 setParams(dpf(30f), dpf(30f), 0.06f)
                 // edge light that picks up the colour of the content behind it
                 setRim(Color.argb(150, 255, 255, 255), dpf(2.2f))
+                rimLift = if (Glass.isNight(this@MainActivity)) 0f else 0.6f
                 setConvex(0f, 0f)
             }
             true
@@ -801,7 +802,8 @@ class MainActivity : AppCompatActivity(), PlayerSheet.Host {
 
         // content scrolled under the status bar (and a page's header) flows into a soft blur
         val night = Glass.isNight(this)
-        val tint = if (night) Color.argb(90, 0, 0, 0) else Color.argb(70, 255, 255, 255)
+        // light mode: a light frosted band (dark pictures scrolling under it must not turn it black)
+        val tint = if (night) Color.argb(90, 0, 0, 0) else Color.argb(190, 250, 250, 252)
         val list = visibleList()
         when {
             top != null -> {

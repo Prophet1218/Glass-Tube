@@ -165,6 +165,15 @@ class LensEffect(private val target: View) {
     }
 
     /** Az üveg pereme és enyhe fehér fátyla, ha a shader rajzolja (0 alfa = nincs). */
+    /** Light mode: the edge band is lifted toward white, so it never shows as a dark line. */
+    var rimLift = 0f
+        set(v) {
+            if (field != v) {
+                field = v
+                dirty = true
+            }
+        }
+
     fun setRim(color: Int, widthPx: Float) {
         val changed = set(
             rim,
@@ -213,6 +222,7 @@ class LensEffect(private val target: View) {
         shader.setFloatUniform("padColor", padColor)
         shader.setFloatUniform("rimColor", rim)
         shader.setFloatUniform("rimWidth", rimWidth)
+        shader.setFloatUniform("rimLift", rimLift)
         shader.setFloatUniform("convex", convex)
         shader.setFloatUniform("convexRefr", convexRefr)
         shader.setFloatUniform("lens0", lens0)
@@ -316,6 +326,7 @@ uniform float contentTop;
 uniform vec4 padColor;
 uniform vec4 rimColor;
 uniform float rimWidth;
+uniform float rimLift;
 uniform float convex;
 uniform float convexRefr;
 uniform float lens0;
@@ -418,6 +429,8 @@ vec4 glass(vec2 c, vec4 rect, float radius, float d, float blur, float strength,
         // Light comes from 45 degrees; the lit and the opposite side shine, the others less.
         float e = clamp(1.0 + d / max(rimWidth, 0.5), 0.0, 1.0);
         e = e * e;
+        // light mode: lift the band toward white (dark content under it would read as a black line)
+        col.rgb = mix(col.rgb, vec3(1.0), clamp(1.0 + d / max(rimWidth * 1.6, 0.5), 0.0, 1.0) * rimLift);
         float f = abs(dot(n, vec2(-0.7071, -0.7071)));
         float a = e * (0.35 + 0.65 * f) * rimColor.a;
         // a little more colour right at the rim, then the light on top
