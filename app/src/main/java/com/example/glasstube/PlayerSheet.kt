@@ -1822,7 +1822,7 @@ class PlayerSheet(
         loadJob?.cancel()
         loadJob = activity.lifecycleScope.launch {
             try {
-                val result = withContext(Dispatchers.IO) { StreamInfo.getInfo(yt, url) }
+                val result = withContext(Dispatchers.IO) { fetchInfoAcrossFamilies(url) }
                 if (currentUrl != url) return@launch
                 showDetails(result, record = true)
                 nowPlaying(result.name, result.uploaderName)
@@ -1845,6 +1845,33 @@ class PlayerSheet(
                     updateLoading()
                 }
             }
+        }
+    }
+
+    /**
+     * YouTube's bot check blocks an address family at a time: if it answers "Sign in to confirm
+     * that you're not a bot", try again over IPv4, then IPv6 (and remember what worked).
+     */
+    private fun fetchInfoAcrossFamilies(url: String): StreamInfo {
+        val yt = ServiceList.YouTube
+        try {
+            return StreamInfo.getInfo(yt, url)
+        } catch (e: org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException) {
+            val start = NetFamily.mode
+            var last: Exception = e
+            for (m in listOf(NetFamily.IPV4, NetFamily.IPV6, NetFamily.SYSTEM)) {
+                if (m == start) continue
+                NetFamily.set(m)
+                try {
+                    return StreamInfo.getInfo(yt, url)
+                } catch (e2: org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException) {
+                    last = e2
+                } catch (e2: java.io.IOException) {
+                    last = e2
+                }
+            }
+            NetFamily.set(start)
+            throw last
         }
     }
 

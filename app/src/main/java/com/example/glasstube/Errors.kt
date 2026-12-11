@@ -2,6 +2,7 @@ package com.example.glasstube
 
 import android.content.Context
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
+import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
@@ -11,7 +12,7 @@ object Errors {
         var t: Throwable? = e
         while (t != null) {
             when (t) {
-                is ReCaptchaException -> return ctx.getString(R.string.error_blocked)
+                is ReCaptchaException, is SignInConfirmNotBotException -> return ctx.getString(R.string.error_blocked)
                 is UnknownHostException, is ConnectException, is SocketTimeoutException ->
                     return ctx.getString(R.string.error_network)
             }

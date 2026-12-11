@@ -11,8 +11,8 @@ android {
         applicationId = "com.example.glasstube"
         minSdk = 26
         targetSdk = 35
-        versionCode = 66
-        versionName = "1.21.3"
+        versionCode = 67
+        versionName = "1.21.4"
     }
 
     // Fixed signing key kept in the repo, so APKs built on GitHub and in Android Studio
@@ -80,10 +80,6 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // Google sign-in page
     implementation("androidx.webkit:webkit:1.12.1")
-    // poToken (YouTube bot check), ported from NewPipe
-    implementation("io.reactivex.rxjava3:rxjava:3.1.12")
-    implementation("io.reactivex.rxjava3:rxandroid:3.0.2")
-    implementation("com.github.TeamNewPipe:nanojson:e9d656ddb49a412a5a0a5d5ef20ca7ef09549996")
 
     // Player and background playback
     implementation("androidx.media3:media3-exoplayer:1.6.1")
@@ -91,6 +87,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:1.6.1")
     implementation("androidx.media3:media3-ui:1.6.1")
     implementation("androidx.media3:media3-session:1.6.1")
+    implementation("androidx.media3:media3-datasource-okhttp:1.6.1")
 
     // Thumbnails
     implementation("io.coil-kt:coil:2.7.0")

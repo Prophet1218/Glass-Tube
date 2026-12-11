@@ -22,10 +22,7 @@ class App : Application() {
             Localization.fromLocale(locale),
             ContentCountry(country)
         )
-        // YouTube's bot check ("Sign in to confirm that you're not a bot"): a poToken made by
-        // Google's BotGuard in a hidden WebView (as NewPipe does)
-        org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeStreamExtractor
-            .setPoTokenProvider(com.example.glasstube.potoken.PoTokenProviderImpl)
+        NetFamily.load(this)
     }
 
     companion object {

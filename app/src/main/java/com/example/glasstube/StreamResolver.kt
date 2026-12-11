@@ -10,7 +10,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.source.SingleSampleMediaSource
 import org.schabi.newpipe.extractor.MediaFormat
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.dash.DefaultDashChunkSource
 import androidx.media3.exoplayer.dash.manifest.DashManifestParser
@@ -50,7 +50,7 @@ object StreamResolver {
 
         val type = info.streamType
         if (type == StreamType.LIVE_STREAM || type == StreamType.AUDIO_LIVE_STREAM) {
-            val http = DefaultHttpDataSource.Factory().setUserAgent(NetDownloader.USER_AGENT)
+            val http = OkHttpDataSource.Factory(NetDownloader.instance.client).setUserAgent(NetDownloader.USER_AGENT)
             if (info.hlsUrl.isNotEmpty()) {
                 return HlsMediaSource.Factory(http).createMediaSource(item(info.hlsUrl))
             }
@@ -102,7 +102,7 @@ object StreamResolver {
         }
 
         if (info.hlsUrl.isNotEmpty()) {
-            val http = DefaultHttpDataSource.Factory().setUserAgent(NetDownloader.USER_AGENT)
+            val http = OkHttpDataSource.Factory(NetDownloader.instance.client).setUserAgent(NetDownloader.USER_AGENT)
             return HlsMediaSource.Factory(http).createMediaSource(item(info.hlsUrl))
         }
 
@@ -113,7 +113,7 @@ object StreamResolver {
 
     /** The video's subtitles (WebVTT) as text tracks; off until one is chosen in the menu. */
     private fun subtitles(info: StreamInfo): List<MediaSource> {
-        val http = DefaultHttpDataSource.Factory().setUserAgent(NetDownloader.USER_AGENT)
+        val http = OkHttpDataSource.Factory(NetDownloader.instance.client).setUserAgent(NetDownloader.USER_AGENT)
         val factory = SingleSampleMediaSource.Factory(http)
         return info.subtitles
             .filter { it.isUrl && it.format == MediaFormat.VTT && it.content.isNotEmpty() }

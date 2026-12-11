@@ -12,6 +12,7 @@ import java.util.concurrent.TimeUnit
 class NetDownloader private constructor() : Downloader() {
 
     val client: OkHttpClient = OkHttpClient.Builder()
+        .dns(NetFamily)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
