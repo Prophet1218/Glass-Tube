@@ -11,21 +11,50 @@ import org.json.JSONObject
 class Store(ctx: Context) {
     private val prefs = ctx.getSharedPreferences("store", Context.MODE_PRIVATE)
     private val positions = ctx.getSharedPreferences("positions", Context.MODE_PRIVATE)
+
+    /** When each remembered position was last used, so the oldest ones go first. */
+    private val positionTimes = ctx.getSharedPreferences("position_times", Context.MODE_PRIVATE)
     private val settings = Settings(ctx)
 
     /** Where the user stopped watching [id] (0 if unknown or finished). */
     fun position(id: String): Long = positions.getLong(id, 0L).coerceAtLeast(0L)
 
     fun savePosition(id: String, ms: Long, durationMs: Long) {
+        val isNew = !positions.contains(id)
         val e = positions.edit()
         // near the start: nothing to resume; at the end: marked as watched (full red bar, starts over)
-        when {
-            durationMs > 0 && ms > durationMs - 20_000 -> e.putLong(id, FINISHED)
-            ms < 15_000 -> { if (positions.getLong(id, 0L) != FINISHED) e.remove(id) }
-            else -> e.putLong(id, ms)
+        val kept = when {
+            durationMs > 0 && ms > durationMs - 20_000 -> { e.putLong(id, FINISHED); true }
+            ms < 15_000 -> {
+                if (positions.getLong(id, 0L) != FINISHED) { e.remove(id); false } else true
+            }
+            else -> { e.putLong(id, ms); true }
         }
         e.apply()
-        if (positions.all.size > 300) positions.edit().clear().apply()
+        if (!kept) {
+            if (positionTimes.contains(id)) positionTimes.edit().remove(id).apply()
+            return
+        }
+        // the time of use is written once in a while, not with every 5 s save
+        val now = System.currentTimeMillis()
+        if (isNew || now - positionTimes.getLong(id, 0L) > TOUCH_EVERY_MS) positionTimes.edit().putLong(id, now).apply()
+        // over the limit: only the longest unused positions go (it used to clear all of them at once)
+        if (isNew) prunePositions()
+    }
+
+    private fun prunePositions() {
+        val all = positions.all
+        if (all.size <= MAX_POSITIONS) return
+        val times = positionTimes.all
+        val drop = all.keys.sortedBy { (times[it] as? Long) ?: 0L }.take(all.size - MAX_POSITIONS + PRUNE_EXTRA)
+        val e = positions.edit()
+        val t = positionTimes.edit()
+        for (k in drop) {
+            e.remove(k)
+            t.remove(k)
+        }
+        e.apply()
+        t.apply()
     }
 
     fun history(): List<Video> = readList("history")
@@ -40,6 +69,7 @@ class Store(ctx: Context) {
     fun clearHistory() {
         prefs.edit().remove("history").remove("related").apply()
         positions.edit().clear().apply()
+        positionTimes.edit().clear().apply()
     }
 
     /** Remembers the related videos of [sourceId] (the newest few sources are kept). */
@@ -191,6 +221,9 @@ class Store(ctx: Context) {
             return (v / (durationSec * 1000f)).coerceIn(0f, 1f)
         }
         private const val MAX_HISTORY = 200
+        private const val MAX_POSITIONS = 300
+        private const val PRUNE_EXTRA = 30
+        private const val TOUCH_EVERY_MS = 60 * 60 * 1000L
         private const val MAX_SOURCES = 8
     }
 }

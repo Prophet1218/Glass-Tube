@@ -68,7 +68,10 @@ class PlaybackService : MediaSessionService() {
             .setSeekForwardIncrementMs(10_000)
             .build()
         applyQualityLimit()
-        handler.post(skipLoop)
+        // the SponsorBlock check runs only while a video with segments is playing
+        player.addListener(object : androidx.media3.common.Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) = kickSkipLoop()
+        })
         val s = MediaSession.Builder(this, player).build()
         session = s
         addSession(s)
@@ -143,15 +146,15 @@ class PlaybackService : MediaSessionService() {
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     private val skipLoop = object : Runnable {
         override fun run() {
+            // nothing to skip, or paused: stop until playback or the segments change
+            if (!player.isPlaying || segments.isEmpty()) return
             val pos = player.currentPosition
-            if (player.isPlaying) {
-                for (s in segments) {
-                    if (pos >= s.startMs && pos < s.endMs - 500 && s !in skipped) {
-                        skipped.add(s)
-                        player.seekTo(s.endMs)
-                        onSkipped?.invoke(s)
-                        break
-                    }
+            for (s in segments) {
+                if (pos >= s.startMs && pos < s.endMs - 500 && s !in skipped) {
+                    skipped.add(s)
+                    player.seekTo(s.endMs)
+                    onSkipped?.invoke(s)
+                    break
                 }
             }
             handler.postDelayed(this, 400)
@@ -161,6 +164,13 @@ class PlaybackService : MediaSessionService() {
     fun updateSegments(list: List<Segment>) {
         segments = list
         skipped.clear()
+        kickSkipLoop()
+    }
+
+    /** (Re)starts the SponsorBlock check if there is something to skip and the video plays. */
+    private fun kickSkipLoop() {
+        handler.removeCallbacks(skipLoop)
+        if (player.isPlaying && segments.isNotEmpty()) handler.post(skipLoop)
     }
 
     /** Stops playback and removes the notification. */

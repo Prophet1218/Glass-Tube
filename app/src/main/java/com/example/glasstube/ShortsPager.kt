@@ -3,6 +3,7 @@ package com.example.glasstube
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.Color
+import android.os.SystemClock
 import android.text.Html
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -83,6 +84,9 @@ class ShortsPager(
     private var moreJob: Job? = null
     private var progressJob: Job? = null
     private val infoCache = HashMap<String, Deferred<StreamInfo>>()
+
+    /** When each cached info was fetched: stream addresses expire after a few hours. */
+    private val infoTimes = HashMap<String, Long>()
     private val density = ctx.resources.displayMetrics.density
     private fun dp(v: Int) = (v * density).toInt()
 
@@ -247,6 +251,7 @@ class ShortsPager(
         p.clearMediaItems()
         // fetch the next ones while this one loads
         for (i in 1..3) items.getOrNull(pos + i)?.let { info(it.id) }
+        pruneInfo(pos)
         itemView.findViewById<View>(R.id.spinner).visibility = View.VISIBLE
         loadJob?.cancel()
         loadJob = activity.lifecycleScope.launch {
@@ -298,12 +303,28 @@ class ShortsPager(
 
     private fun info(id: String): Deferred<StreamInfo> {
         val existing = infoCache[id]
-        if (existing != null && !(existing.isCompleted && existing.getCompletionExceptionOrNull() != null)) return existing
+        val fresh = SystemClock.elapsedRealtime() - (infoTimes[id] ?: 0L) < INFO_MAX_AGE_MS
+        if (existing != null && fresh && !(existing.isCompleted && existing.getCompletionExceptionOrNull() != null)) return existing
         val d = activity.lifecycleScope.async(Dispatchers.IO) {
             StreamInfo.getInfo(yt, "https://www.youtube.com/shorts/$id")
         }
         infoCache[id] = d
+        infoTimes[id] = SystemClock.elapsedRealtime()
         return d
+    }
+
+    /** Keeps only the infos around [pos]: the cache used to grow with every Short scrolled past. */
+    private fun pruneInfo(pos: Int) {
+        if (infoCache.size <= INFO_KEEP_BEHIND + INFO_KEEP_AHEAD + 1) return
+        val keep = HashSet<String>()
+        for (i in pos - INFO_KEEP_BEHIND..pos + INFO_KEEP_AHEAD) items.getOrNull(i)?.let { keep += it.id }
+        val drop = infoCache.keys.filter { it !in keep }
+        for (id in drop) {
+            val d = infoCache.remove(id)
+            infoTimes.remove(id)
+            // a fetch nobody waits for any more
+            if (d != null && !d.isCompleted) d.cancel()
+        }
     }
 
     private fun loadMore() {
@@ -567,3 +588,7 @@ class ShortsPager(
         }
     }
 }
+
+private const val INFO_KEEP_BEHIND = 3
+private const val INFO_KEEP_AHEAD = 5
+private const val INFO_MAX_AGE_MS = 3 * 60 * 60 * 1000L

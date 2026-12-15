@@ -1457,7 +1457,12 @@ class PlayerSheet(
         progressJob = activity.lifecycleScope.launch {
             while (isActive) {
                 val p = service?.player
-                if (p != null && !seek.scrubbing) {
+                // no video loaded: nothing to show, check back less often (twice a second instead of 5 times)
+                if (p == null || p.mediaItemCount == 0) {
+                    delay(500)
+                    continue
+                }
+                if (!seek.scrubbing) {
                     val dur = p.duration.coerceAtLeast(0)
                     seek.durationMs = dur
                     seek.positionMs = p.currentPosition
